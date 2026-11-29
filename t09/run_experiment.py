@@ -89,13 +89,24 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
             f.write(",".join(str(v) for v in r) + "\n")
 
     arr = np.array([r[:4] for r in rows])
+    # early recreation: removed and recreated in the same segment of the stream (no known
+    # change in between) -> the rule was removed while still needed (PROTOCOL.md, section 9)
+    bounds = list(info.get("drift_points", []))
+    seg = lambda t: int(np.searchsorted(bounds, t, side="right"))
+    pairs = list(getattr(model, "recreation_pairs", []))
+    n_early = sum(1 for tp, tr in pairs if seg(tp) == seg(tr)) if bounds else None
     eval_part = arr[warmup:]
     summary = {
         "accuracy_after_warmup": float(np.mean(eval_part[:, 1] == eval_part[:, 2])),
-        "rules_mean": float(np.mean(arr[:, 3])), "rules_max": int(np.max(arr[:, 3])),
+        # same window as the accuracy (after the warm-up)
+        "rules_mean_after_warmup": float(np.mean(eval_part[:, 3])),
+        "rules_max": int(np.max(arr[:, 3])),
         "rules_final": int(arr[-1, 3]),
         "n_created": model.n_created, "n_pruned": model.n_pruned_,
-        "n_recreated": model.n_recreated, "n_class_blocks": model.n_class_blocks,
+        "n_recreated": model.n_recreated,
+        "n_recreated_early": n_early,          # None when the stream has no known segments
+        "early_recreation_rate": (n_early / model.n_pruned_) if (n_early is not None and model.n_pruned_) else None,
+        "n_class_blocks": model.n_class_blocks,
         "capacity_deletions": model.capacity_deletions,
         "valid": model.capacity_deletions == 0,
         "time_total_s": round(total, 3), "time_per_obs_ms": round(1000 * total / n, 4),
@@ -106,10 +117,11 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
         "max_rules": max_rules, "params": params,
         "params_effective": {k: getattr(model, k) for k in
                              ("beta", "act_min_rel", "dist_factor_rel", "H", "prune_every",
-                              "recreate_window", "k", "n_min", "alpha", "theta", "G")
+                              "k", "n_min", "alpha", "theta", "G")
                              if hasattr(model, k)},
         "warmup_used_in_summary": warmup,
         "summary": summary,
+        "recreation_pairs": [[int(a), int(b)] for a, b in pairs],
         "git_commit": git_commit(), "date": datetime.now().isoformat(timespec="seconds"),
         "python": platform.python_version(), "numpy": np.__version__,
     }
@@ -134,7 +146,7 @@ def main():
     a = ap.parse_args()
 
     path, s = run(a.stream, a.variant, a.seed, a.n, a.max_rules, parse_params(a.param), a.warmup, a.out, a.overwrite)
-    print(f"{path}  acc={s['accuracy_after_warmup']:.4f}  rules_mean={s['rules_mean']:.1f}  "
+    print(f"{path}  acc={s['accuracy_after_warmup']:.4f}  rules_mean={s['rules_mean_after_warmup']:.1f}  "
           f"pruned={s['n_pruned']}  recreated={s['n_recreated']}  valid={s['valid']}  "
           f"{s['time_per_obs_ms']} ms/obs")
     if not s["valid"]:

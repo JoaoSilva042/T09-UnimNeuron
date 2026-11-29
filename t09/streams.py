@@ -1,8 +1,8 @@
 """Streams for T09. Each loader returns (X, y, info) in chronological order.
 
 info: dict with n_features, n_classes, drift_points and the generator parameters
-(saved in the run's .json). Add RBF / Agrawal / Elec2 loaders here (Pessoa 2)
-and register them in STREAMS.
+(saved in the run's .json). 'rbf' stays registered only to reproduce the
+screening that excluded it (PROTOCOL.md, section 3); it is not part of the comparison.
 """
 from __future__ import annotations
 
@@ -95,20 +95,52 @@ def agrawal(n: int, seed: int, f_before: int = 0, f_after: int = 4,
                        "position": position, "width": width, "seed": seed}}
     return _minmax(X), y, info
 
-def elec2(n: int, seed: int = 0):
-    """Elec2 (dados reais, River): prefixo cronologico das primeiras n observacoes.
-    O stream e fixo e o modelo e deterministico, por isso a seed e ignorada
-    (existe so para ter a mesma interface dos outros loaders)."""
+def elec2(n: int = 45312, seed: int = 0, drop=("date",)):
+    """Elec2 (real data, River), chronological order.
+    The feature 'date' is removed (PROTOCOL.md, section 3): it only grows along the stream,
+    so rules built on it become obsolete by construction and would favour any pruning
+    trivially. 'day' and 'period' are cyclic and stay. The stream is fixed and the
+    model deterministic, so the seed is ignored (same interface as the other loaders)."""
     X, y, feats = _collect(Elec2(), n)
+    keep = [i for i, f in enumerate(feats) if f not in drop]
+    X = X[:, keep]
+    feats = [feats[i] for i in keep]
     info = {"n_features": int(X.shape[1]), "n_classes": int(y.max()) + 1,
-            "drift_points": [],   # sem pontos de drift conhecidos
+            "drift_points": [],   # no known drift points
             "generator": "elec2",
-            "params": {"prefix": n, "features": feats, "seed_ignored": True}}
+            "params": {"n": n, "features": feats, "dropped": list(drop), "seed_ignored": True}}
     return _minmax(X), y, info
+
+def slide(n: int, seed: int):
+    """Gradual drift in P(x) and P(y|x), in thirds: stable -> drift -> stable.
+    Same two concepts as A-B-A (A at the start, B at the end), but the change is
+    gradual and A does not return. Replaces RandomRBFDrift (PROTOCOL.md, section 3).
+    Progress p: 0 in the first third, linear 0 -> 1 in the middle third, 1 in the last.
+    x ~ U[lo, lo+0.6]^2 with lo = 0.4 p (the square slides from [0,0.6]^2 to [0.4,1]^2);
+    y = 1[cos(a)(x0-c) + sin(a)(x1-c) > 0], c = lo + 0.3 (centre of the square),
+    a = p*pi/2 (the boundary rotates from 'x0 decides' to 'x1 decides').
+    drift_points = [start, end] of the drift."""
+    rng = np.random.default_rng(seed)
+    b1, b2 = n // 3, 2 * n // 3
+    X = np.empty((n, 2))
+    y = np.empty(n, dtype=int)
+    for i in range(n):
+        p = min(1.0, max(0.0, (i - b1) / (b2 - b1)))
+        lo = 0.4 * p
+        X[i] = rng.uniform(lo, lo + 0.6, 2)
+        c, a = lo + 0.3, p * np.pi / 2
+        y[i] = int(np.cos(a) * (X[i, 0] - c) + np.sin(a) * (X[i, 1] - c) > 0)
+    info = {"n_features": 2, "n_classes": 2, "drift_points": [b1, b2], "generator": "slide",
+            "params": {"square_side": 0.6, "slide": "[0,0.6]^2 -> [0.4,1]^2",
+                       "rotation": "0 -> pi/2", "phases": "stable / gradual drift / stable",
+                       "seed": seed}}
+    return X, y, info
+
 
 STREAMS = {
     "aba": aba,
-    "rbf": rbf, 
+    "rbf": rbf,
     "agrawal": agrawal,
     "elec2": elec2,
+    "slide": slide,
 }

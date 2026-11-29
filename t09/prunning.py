@@ -5,6 +5,7 @@ Variants only add per-rule monitoring state and periodic pruning.
 """
 from __future__ import annotations
 
+import inspect
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -19,9 +20,21 @@ class CountingMixin:
     exceeded, deletes the least-supported rule. If the number of rules is the
     same before and after, a capacity deletion happened. A run with
     capacity_deletions > 0 is invalid for the main comparison.
+
+    Also rejects unknown hyperparameters: the original constructor accepts and
+    ignores them (**kwargs), so a misspelled name (e.g. H0 instead of H) would
+    otherwise run with the default value without any warning.
     """
 
+    # parameters accepted by the original model (its **kwargs silently ignores the rest)
+    _BASE_PARAMS = frozenset(
+        n for n in inspect.signature(EvolvingNeuroFuzzyUnimSafe.__init__).parameters
+        if n not in ("self", "kwargs"))
+
     def __init__(self, *args, **kwargs):
+        unknown = set(kwargs) - self._BASE_PARAMS
+        if unknown:
+            raise TypeError(f"{type(self).__name__}: unknown hyperparameter(s) {sorted(unknown)}")
         super().__init__(*args, **kwargs)
         self.n_created = 0
         self.capacity_deletions = 0
@@ -39,6 +52,7 @@ class B0Counted(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
 
     n_pruned_ = 0        # B0 never prunes proactively
     n_recreated = 0
+    recreation_pairs: list = []
     n_class_blocks = 0
 
 
@@ -58,7 +72,6 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         dist_factor_rel: float = 3.0,  # d_r <= dist_factor_rel * sigma_r
         H: int = 200,                  # max tolerated inactivity (observations)
         prune_every: int = 1,          # N: inspection interval
-        recreate_window: int = 500,    # W: window to count a new rule as 'recreated'
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -67,11 +80,14 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         self.dist_factor_rel = float(dist_factor_rel)
         self.H = int(H)
         self.prune_every = int(prune_every)
-        self.recreate_window = int(recreate_window)
         self.n_recreated = 0
-        # log of pruning events: (t, center) -> used to count recreated rules
-        self.prune_log: List[Tuple[int, np.ndarray, float]] = []   # (t, center, sigma)
-        self._recent_pruned: List[Tuple[int, np.ndarray, float]] = []
+        # (t_removed, t_recreated) of every recreation: bookkeeping only, used after the
+        # run to tell recreations within the same stream segment (early) from the others
+        self.recreation_pairs: List[Tuple[int, int]] = []
+        # log of pruning events (t, center, sigma); _not_recreated = pruned rules
+        # that have not yet been matched by a new rule (each counts at most once)
+        self.prune_log: List[Tuple[int, np.ndarray, float]] = []
+        self._not_recreated: List[Tuple[int, np.ndarray, float]] = []
         self.n_class_blocks = 0   # removals blocked by the class-coverage safeguard
 
     # --------------------------------------------------------------
@@ -105,14 +121,14 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
     # --------------------------------------------------------------
 
     def _check_recreated(self, r, t: int) -> None:
-        """A new rule is 'recreated' if its center is within sigma (Chebyshev)
-        of a rule pruned in the last W observations. Each pruned rule counts once."""
-        W = self.recreate_window
-        self._recent_pruned = [e for e in self._recent_pruned if t - e[0] <= W]
-        for i, (tp, c_old, s_old) in enumerate(self._recent_pruned):
+        """A new rule is 'recreated' if its center is within sigma (Chebyshev, sigma of
+        the removed rule) of a rule pruned at ANY earlier time of the stream (no window,
+        so the return of concept A in A-B-A is counted). Each pruned rule counts once."""
+        for i, (tp, c_old, s_old) in enumerate(self._not_recreated):
             if float(np.max(np.abs(r.center - c_old))) < s_old:
                 self.n_recreated += 1
-                del self._recent_pruned[i]
+                self.recreation_pairs.append((tp, t))
+                del self._not_recreated[i]
                 return
 
     def _relevant_mask(self, acts: np.ndarray, dists: np.ndarray) -> np.ndarray:
@@ -151,7 +167,7 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         if not cand.any():
             return
 
-        # safeguard 1: class coverage -- never remove the last rule of a class
+        # safeguard 2 (class coverage): never remove the last rule of a class
         dominant = np.array([int(np.argmax(r.class_probs())) for r in self.rules])
         for c in np.unique(dominant):
             idx = np.flatnonzero(dominant == c)
@@ -160,7 +176,7 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
                 cand[best] = False
                 self.n_class_blocks += 1
 
-        # safeguard 2: never leave the model empty
+        # safeguard 1: never remove the last rule (model never empty)
         if cand.all():
             best = max(range(len(self.rules)), key=lambda i: self._keep_priority(self.rules[i]))
             cand[best] = False
@@ -169,7 +185,7 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
             if c:
                 entry = (t, r.center.copy(), float(r.sigma))
                 self.prune_log.append(entry)
-                self._recent_pruned.append(entry)
+                self._not_recreated.append(entry)
         self.rules = [r for r, c in zip(self.rules, cand) if not c]
 
     @property

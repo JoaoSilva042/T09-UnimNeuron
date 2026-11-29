@@ -8,6 +8,8 @@ Protocolo congelado a **20/11/2026**. Qualquer alteração posterior fica regist
 
 ---
 
+> **Nota:** as decisões do protocolo estão no [PROTOCOL.md](PROTOCOL.md) (histórico em [DECISIONS_LOG.md](DECISIONS_LOG.md)), que prevalece sobre este README em caso de diferença (ex.: warm-up, seeds, grelhas).
+
 ## 1. Estado atual
 
 | Componente | Estado |
@@ -19,12 +21,12 @@ Protocolo congelado a **20/11/2026**. Qualquer alteração posterior fica regist
 | Salvaguardas (última regra, cobertura de classe) | implementadas, iguais nas três variantes |
 | Contadores (`pruned_now`, `created_now`, `recreated_now`, `capacity_deletions`) | implementados e testados |
 | `run_experiment.py` | implementado e testado (CSV + `.json`) |
-| Streams | A–B–A implementado em `t09/streams.py`; RandomRBFDrift, ConceptDrift_Agrawal e Elec2 [a preencher] |
+| Streams | A–B–A, `slide` (em terços), ConceptDrift_Agrawal e Elec2 (sem `date`) em `t09/streams.py`; RandomRBFDrift excluído (PROTOCOL.md, secção 3) |
 | MVE (B0, S1, S2, S3 no A–B–A, 1 seed) | feito — ver [secção 8](#8-medições-já-feitas) |
 | Ficheiro de testes (`tests/test_pruning.py`) | por fazer (os testes abaixo foram feitos à mão) |
 | `metrics.py` / `stats.py` | [a preencher] |
 | Grelhas de hiperparâmetros | propostas para A–B–A; falta diagnóstico em RBF e Agrawal |
-| Diagnóstico (`t09/diagnostics.py`) | feito no A–B–A (seed 100); por fazer em RBF e Agrawal |
+| Grelhas (`t09/grids.py`) | script pronto (PROTOCOL.md, secção 7); falta correr o B0 nas seeds de desenvolvimento. O antigo `diagnostics.py` está em `t09/obsolete/` |
 
 Testes já feitos às variantes:
 - o modelo nunca fica sem regras;
@@ -35,7 +37,8 @@ Testes já feitos às variantes:
 - `B0Counted` dá exatamente as mesmas previsões e o mesmo nº de regras que o modelo original;
 - a salvaguarda de classe guarda a última regra de cada classe (teste com regras construídas à mão);
 - o contador `capacity_deletions` fica a 0 com `max_rules = 1000` e dispara quando o limite é baixo (20);
-- a regra recriada conta só dentro de W, só perto de uma regra removida e só uma vez por regra removida;
+- a regra recriada conta só perto de uma regra removida (em qualquer momento anterior, sem janela) e só uma vez por regra removida;
+- um hiperparâmetro com nome desconhecido dá erro (`TypeError`);
 - a soma das colunas `_now` do CSV é igual aos totais do `.json`;
 - o pruning só usa `x`: garantido pela estrutura (a monitorização é feita antes de o modelo ver `y_t`); falta o teste escrito.
 
@@ -198,8 +201,9 @@ uv run python -m t09.run_experiment --stream aba --variant S1 --seed 100 --n 500
 uv run python -m t09.run_experiment --stream aba --variant S2 --seed 100 --n 5000 --warmup 50 --param H=30 --param k=5
 uv run python -m t09.run_experiment --stream aba --variant S3 --seed 100 --n 5000 --warmup 50 --param alpha=0.01 --param theta=0.3
 
-# diagnóstico para as grelhas (B0 sem pruning)
-uv run python -m t09.diagnostics --n 5000 --seed 100
+# passo 1: B0 nas seeds de desenvolvimento e grelhas congeladas (PROTOCOL.md, secção 7)
+uv run python -m t09.grids run --streams aba slide agrawal elec2
+uv run python -m t09.grids build      # -> results/grids/grids.json
 
 # adicionar uma dependência (ex.: river para os streams)
 uv add river
@@ -226,7 +230,11 @@ UnimNeuron-EvolvingNF/
 │   ├── prunning.py             # CountingMixin, B0Counted, S1Fixed, S2Adaptive, S3EMA
 │   ├── streams.py              # geradores de streams + registo STREAMS
 │   ├── run_experiment.py       # uma corrida prequential → CSV + .json
-│   ├── diagnostics.py          # diagnóstico das grelhas (B0 sem pruning)
+│   ├── grids.py                # passo 1: escala s e grelhas (B0 sem pruning)
+│   ├── pilot.py                # estudo piloto (feito)
+│   ├── screening/rbf_screen.py # triagem do RBF (feita; RBF excluído)
+│   ├── run_batch.py            # corridas em paralelo
+│   ├── obsolete/               # ficheiros antigos, só histórico
 │   ├── metrics.py              # [a preencher]
 │   └── stats.py                # [a preencher]
 ├── results/<stream>/<variante>[_<params>]_seed<k>.csv   (+ .json)
@@ -244,7 +252,7 @@ UnimNeuron-EvolvingNF/
 
 **`prunning.py`** — as variantes (ver [secção 3.2](#32-variantes)).
 
-**`diagnostics.py`** — ver [secção 5](#5-grelhas-de-hiperparâmetros).
+**`grids.py`** — passo 1 do protocolo: corre o B0 nas seeds de desenvolvimento, mede s e Δ_med e grava as grelhas em `results/grids/grids.json` (PROTOCOL.md, secção 7).
 
 Formato de resultados (uma linha por observação):
 
@@ -258,58 +266,7 @@ t,y_true,y_pred,n_rules,pruned_now,created_now,recreated_now,capacity_deletions,
 
 ## 5. Grelhas de hiperparâmetros
 
-Regra geral: cada grelha vai de "quase nunca remove" a "remove agressivamente", com valores espaçados em escala multiplicativa. Se a melhor configuração ficar num extremo, a grelha é alargada e a alteração registada.
-
-### Grelha comum em unidades relativas
-
-Os parâmetros H, H₀ e 1/α são medidos em observações, e a escala de tempo das regras muda de stream para stream: um H = 100 pode ser "muito tempo" num stream e "pouco" noutro. Para usar **a mesma grelha em todos os streams**, estes parâmetros são definidos como múltiplos de uma escala de referência **s**, medida em cada stream.
-
-**O que é o s.** Um *gap* é o número de observações entre duas ativações relevantes consecutivas da mesma regra — o tempo que uma regra em uso passa "sem ser vista" entre duas utilizações. **s é o percentil 99 de todos os gaps**, medido no diagnóstico (B0 sem pruning, seeds de desenvolvimento, antes de qualquer tuning). Ou seja: 99 % das vezes, uma regra em uso volta a ser ativada em s observações ou menos. É, portanto, a maior ausência "normal" de uma regra viva, e por isso uma unidade natural para medir inatividade: H = 3 × s quer dizer "tolerar três vezes a ausência normal mais longa". Usa-se o p99 e não a média porque o que interessa evitar é remover regras vivas, e isso decide-se pelas ausências longas, não pelas típicas.
-
-Os parâmetros que já são relativos (k, θ) ficam iguais em todos os streams.
-
-| Parâmetro | Regra relativa | Porquê | No A–B–A (s = 33) | Valores finais |
-|---|---|---|---|---|
-| H (S1) | c × s, c ∈ {1,5; 3; 6; 12; 24; 48} | acima de s (não remover regras vivas) até bem acima, com teto em 48 × s | ≈ {50, 100, 200, 400, 800, 1600} | [a preencher] |
-| H₀ (S2) | c × s, c ∈ {0,6; 0,9; 1,5} | gama em que o termo adaptativo atua numa parte das regras (`k·mean_gap > H₀`) | ≈ {20, 30, 50} | [a preencher] |
-| k (S2) | {3, 5, 10} (já relativo) | "quantas vezes a ausência típica da regra se tolera" | {3, 5, 10} | [a preencher] |
-| 1/α (S3) | c × s, c ∈ {1,5; 3; 6} | memória da EMA mais longa do que as ausências normais e muito mais curta do que a distância entre drifts | α ≈ {0,02; 0,01; 0,005} | [a preencher] |
-| θ (S3) | {0,25; 0,3; 0,35} (já relativo) | abaixo do p5 de `ema/média` das regras em uso e acima da maioria das regras obsoletas | {0,25; 0,3; 0,35} | [a preencher] |
-| G (S3) | 6 × s (= maior 1/α da grelha) | a EMA de uma regra nova precisa de ≈ 1/α observações para refletir o uso real | ≈ 200 | [a preencher] |
-
-Tamanho das grelhas: S1 6 · S2 3 × 3 = 9 · S3 3 × 3 = 9. O S1 tem só um parâmetro, por isso leva mais valores de H para ter um número de combinações parecido com S2 e S3.
-
-Porque é que esta opção serve a pergunta de investigação: cada variante é afinada com a mesma regra em todos os streams, aplicada à escala de cada um. Se um sinal ganhar em vários streams, isso deve-se ao sinal e não a uma grelha mais favorável. A comparação entre streams é sobre padrões (qual variante ganha, quanta compressão, onde há degradação), não sobre os valores absolutos dos hiperparâmetros.
-
-Limitações:
-- o limite superior de H ("abaixo da distância entre drifts") não é relativo a s, e não existe no RBF (drift contínuo); 48 × s funciona como teto;
-- o θ foi calibrado só no A–B–A; o diagnóstico do RBF e do Agrawal tem de confirmar que o p5 de `ema/média` das regras em uso continua acima de 0,35 — se não, a grelha do θ é revista e a alteração registada.
-
-Diagnóstico por stream (B0 sem pruning, `t09/diagnostics.py`):
-
-| Stream | Seed | Gaps p50 / p90 / p99 (= s) | Intervalo médio por regra p99 | Inatividade das regras obsoletas (p10–p50) | `ema/média` regras em uso p5 | `ema/média` regras obsoletas p30 (α = 0,01) | Distância entre drifts |
-|---|---|---|---|---|---|---|---|
-| A–B–A | 100 (provisória) | 3 / 11 / 33 | 23 | 136–1006 | ≈ 0,35 | 0,19 | 1 667 |
-| RBF | [ ] | [ ] | [ ] | — | [ ] | — | — |
-| Agrawal | [ ] | [ ] | [ ] | — | [ ] | — | [ ] |
-| Elec2 | não usado para tuning | | | | | | |
-
-Fração de regras em que o termo adaptativo do S2 atua (A–B–A, seed 100):
-
-| H₀ | k = 3 | k = 5 | k = 10 |
-|---|---|---|---|
-| 20 | 39 % | 85 % | 100 % |
-| 30 | 18 % | 45 % | 96 % |
-| 50 | 2 % | 18 % | 66 % |
-| 100 | 0 % | 2 % | 18 % |
-
-Como ler o diagnóstico do S3: no A–B–A sabemos quais regras estão obsoletas na fase B (centro na zona que só o conceito A usa). As regras em uso quase nunca descem abaixo de ≈ 0,35 da média; as obsoletas descem muito abaixo (p30 entre 0,1 e 0,26). O θ fica entre essas duas zonas. Nos streams sem verdade conhecida (RBF, Agrawal) usa-se só a distribuição global de `ema/média`.
-
-Notas do MVE preliminar (stream do demo, 3 000 obs., não conclusivo):
-- No stream do demo, P(x) nunca muda (os pontos caem sempre em todo o quadrado), por isso nenhuma regra fica obsoleta e os `ema` ficam todos entre 0,73× e 1,2× da média; com θ ≤ 0,3 o S3 não remove nada. Isto **não** acontece no A–B–A do protocolo, onde P(x) muda. É o comportamento esperado no controlo negativo (Agrawal).
-- S2 com H₀ = 100 e k = 3 é idêntico a S1: os intervalos são curtos (mediana ≈ 7), por isso k·Δ nunca ultrapassa H₀.
-
----
+A regra final está no [PROTOCOL.md, secção 7](PROTOCOL.md): grelhas escritas à mão por stream e por variante, só com informação do B0, 9 configurações por variante; valores em `t09/grids.py`, verificação estrutural em `t09/check_grids.py`. A versão anterior desta secção (grelha relativa a s até 48·s, diagnóstico só no A–B–A) foi substituída.
 
 ## 6. Métricas
 
