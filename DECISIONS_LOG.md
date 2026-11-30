@@ -36,6 +36,7 @@ Histórico de todas as decisões do protocolo, por ordem de data: o que se decid
 | 29/11 | Protocolo separado em `PROTOCOL.md` (em vigor) e `DECISIONS_LOG.md` (histórico) | o protocolo tinha camadas de versões abandonadas |
 | 29/11 | Passo 1 corrido com todas as seeds; `grids.json` congelado | elegibilidade confirmada nos três sintéticos |
 | 29/11 | **Elec2 excluído** | B0 59,9 % contra 57,6 % da classe maioritária (+2,3 p.p. < 5 p.p.) |
+| 30/11 | Tuning (1 400 corridas) e escolha das configurações | `t09/choose.py`; taxa de churn agregada nas seeds; t exato |
 
 ---
 
@@ -112,6 +113,10 @@ Nenhuma corrida teve remoções por capacidade.
 Passo 1 (`t09/grids.py`, B0 em todas as seeds de desenvolvimento): A–B–A s = 33, Δ_med = 6,9, θ = 0,70/0,75/0,83, B0 69,1 % (classe maioritária 50,6 %); `slide` s = 40, Δ_med = 7,9, θ = 0,65/0,70/0,78, B0 72,7 % (50,3 %); Agrawal s = 14, Δ_med = 2,7, θ = 0,85/0,87/0,90, B0 72,8 % (≈ 56 % no piloto); Elec2 s = 29, Δ_med = 4,3, θ = 0,97/0,99/1,03, B0 59,9 % (classe maioritária 57,6 %). Máximo de regras do B0: 256 (`slide`). Os valores com todas as seeds ficaram próximos dos medidos com 4 seeds, e as grelhas escritas à mão continuam coerentes com eles.
 
 **Elec2 excluído** pela regra de elegibilidade (B0 ≥ 5 p.p. acima da classe maioritária), fixada antes de qualquer corrida: +2,3 p.p. Não é efeito de remover a `date`: no benchmark do professor (`exp_sota_comparison.py`: primeiras 10 000 obs., 8 features com `date`, min-max, prequential, uma corrida) o Safe tem 59,1 % (macro-F1 0,603), contra 57–80 % dos outros modelos. A variante UnimNeuron PA, com as mesmas regras e ativações mas um classificador linear sobre as ativações, chega a 79,7 %. Na ablação do professor, mudar o modo de agregação do Safe ou tirar os pesos das features deixa-o em 59,1–59,3 %. O θ do S3 medido no Elec2 (p5 = 1,03) indica que o uso das regras vivas é praticamente uniforme. Explicação proposta: a contribuição h_j = w_j·a_j + (1 − w_j)·0,5, com w_j ∈ [0,2; 1], fica perto de 0,5 nas features fracas; a ativação (média dos h_j na maior parte dos casos) de regras próximas e afastadas torna-se parecida; e a previsão, que é a média dos histogramas de classes pesada pela ativação, aproxima-se da proporção global das classes. O mesmo mecanismo explica o RBF. Consequência: o estudo fica sem dados reais (limitação).
+
+### Tuning e escolha das configurações (30/11)
+
+Tuning (`t09/tune.py`): 1 400 corridas (A–B–A 560, `slide` 560, Agrawal 280), nenhuma inválida por capacidade. Escolha (`t09/choose.py`, regra 8.1). Detalhes de implementação fixados antes de correr a escolha: taxa de recriação precoce de uma configuração = soma das recriações precoces / soma das remoções nas seeds de desenvolvimento (mais estável do que a média das taxas por seed); t₀,₉₇₅ exato (2,093 com 20 seeds; 2,262 com 10). Resultados em `results/tuning/summary.csv` e `results/chosen.json`.
 
 ### Recriação precoce e churn (29/11)
 

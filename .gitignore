@@ -220,3 +220,7 @@ results/check_grids/*
 !results/grids/
 results/grids/*
 !results/grids/grids.json
+!results/chosen.json
+!results/tuning/
+results/tuning/*
+!results/tuning/summary.csv

@@ -208,8 +208,8 @@ A conclusão principal só se mantém se a ordem das variantes não mudar; se mu
 | Triagem do RBF | `t09/screening/rbf_screen.py` | `results/rbf_screen/` | feito |
 | 1. Medidas do B0 e grelhas | `t09/grids.py run` / `build` | `results/grids/grids.json` | por correr com todas as seeds |
 | 2. Verificação estrutural | `t09/check_grids.py` | `results/check_grids/` | feito |
-| 3. Tuning | `t09/run_batch.py` | a definir | por fazer |
-| 4. Escolha | `select.py` (por escrever) | `chosen.json` | por fazer |
+| 3. Tuning | `t09/tune.py` | `results/tuning/` | feito |
+| 4. Escolha | `t09/choose.py` | `results/chosen.json` | feito |
 | 5. Avaliação | `t09/run_batch.py` | a definir | por fazer |
 | 6. Análise | `analysis.py` (por escrever) | tabelas e figuras | por fazer |
 
