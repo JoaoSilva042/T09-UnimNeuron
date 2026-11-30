@@ -10,7 +10,7 @@ Estado: grelhas congeladas a 29/11/2026, antes de qualquer resultado de accuracy
 
 **Pergunta de investigação.** Qual dos três sinais de pruning proativo — inatividade fixa (S1), inatividade adaptativa (S2) ou uso médio EMA (S3) — oferece o melhor compromisso entre compacidade do rule base e accuracy, face ao UnimNeuron Safe sem pruning (B0), em streams com tipos de drift diferentes?
 
-**Conclusão pretendida.** Se uma variante for a melhor (secção 8.2) em todos os streams, poderá afirmar-se: *nos streams avaliados, que cobrem drift recorrente abrupto, drift gradual, drift apenas em P(y|x) e dados reais, a variante X obteve o melhor compromisso*. A generalização limita-se aos tipos de drift e geradores testados.
+**Conclusão pretendida.** Se uma variante for a melhor (secção 8.2) em todos os streams, poderá afirmar-se: *nos streams avaliados, que cobrem drift recorrente abrupto, drift gradual, drift apenas em P(y|x), a variante X obteve o melhor compromisso*. A generalização limita-se aos tipos de drift e geradores testados; o estudo não inclui dados reais (secção 3).
 
 ## 2. Princípio de comparação justa
 
@@ -33,14 +33,16 @@ Código: `t09/streams.py`. Cada loader recebe `(n, seed)` e devolve `(X, y, info
 | `aba` (A–B–A) | drift recorrente abrupto | A: x ~ U[0; 0,6]², y = 1[x₀ > 0,3]; B: x ~ U[0,4; 1]², y = 1[x₁ > 0,7]; mudanças a n/3 (A→B) e 2n/3 (B→A) | 5 000 |
 | `slide` | drift gradual em P(x) e P(y\|x) | 1.º terço: conceito A; 2.º terço: o quadrado (lado 0,6) desliza de [0; 0,6]² para [0,4; 1]² e a fronteira, que passa no seu centro, roda de "x₀ decide" para "x₁ decide"; 3.º terço: conceito B; drift_points = [n/3, 2n/3] | 20 000 |
 | `agrawal` | controlo negativo (só P(y\|x) muda) | River `ConceptDriftStream`: `Agrawal(classification_function=0)` → `Agrawal(classification_function=4)`, mesma seed, drift em n/2, largura 1 000 | 20 000 |
-| `elec2` | dados reais | `river.datasets.Elec2` completo, ordem cronológica, **sem a feature `date`** (7 features); sem seed | 45 312 |
 
 Justificações:
-- O pruning por atividade só pode ajudar quando P(x) muda. O A–B–A e o `slide` mudam P(x) (abrupto com regresso; gradual sem regresso); o Agrawal não muda P(x) e serve de controlo negativo; o Elec2 testa a transferência para dados reais.
-- **N.** A–B–A: cada fase (≈ 1 667) é muito maior do que o warm-up e a recuperação; N = 15 000 não reduziu a variância no piloto. `slide` e Agrawal: 20 000 dá segmentos longos para medir recuperação. Elec2: completo, evita escolher um prefixo.
+- O pruning por atividade só pode ajudar quando P(x) muda. O A–B–A e o `slide` mudam P(x) (abrupto com regresso; gradual sem regresso); o Agrawal não muda P(x) e serve de controlo negativo.
+- **N.** A–B–A: cada fase (≈ 1 667) é muito maior do que o warm-up e a recuperação; N = 15 000 não reduziu a variância no piloto. `slide` e Agrawal: 20 000 dá segmentos longos para medir recuperação.
 - **Agrawal.** Funções 0 → 4 explícitas: o script do baseline usava a função 0 nos dois lados (sem drift real). Com o mesmo x, ≈ 47 % das labels diferem entre as funções. Drift a meio para ter o mesmo número de observações antes e depois.
-- **Elec2 sem `date`.** A `date` só cresce: qualquer regra ficaria obsoleta por construção, dando compressão "grátis" a qualquer pruning. `day` e `period` são cíclicos e ficam.
-- **Elegibilidade.** Um stream só entra se a accuracy do B0 (depois do warm-up, média das seeds de desenvolvimento) ficar ≥ 5 p.p. acima de um classificador que prevê a classe maioritária. Se o B0 não aprende, nenhum pruning muda a accuracy e o stream não distingue métodos. O RandomRBFDrift falhou esta regra em todas as configurações testadas e foi excluído (resultado reportado; ver log). A elegibilidade do `slide` em terços é confirmada no passo 1.
+- **Elegibilidade.** Um stream só entra se a accuracy do B0 (depois do warm-up, média das seeds de desenvolvimento) ficar ≥ 5 p.p. acima de um classificador que prevê a classe maioritária. Se o B0 não aprende, nenhum pruning muda a accuracy e o stream não distingue métodos. Dois streams previstos falharam esta regra e foram **excluídos** (resultado reportado; detalhe no log):
+    - **RandomRBFDrift:** o B0 ficou entre −0,9 e +1,1 p.p. da classe maioritária em todas as configurações testadas.
+    - **Elec2** (completo, sem `date`): B0 59,9 % contra 57,6 % da classe maioritária (+2,3 p.p.). Coincide com o benchmark do professor (Safe 59,1 % nas primeiras 10 000 obs., com `date`; a variante UnimNeuron PA chega a 79,7 %).
+    - Hipótese comum: com muitas features, a contribuição h_j = w_j·a_j + (1 − w_j)·0,5 das features fracas fica perto de 0,5 e a ativação de regras próximas e afastadas torna-se parecida; a previsão (média dos histogramas de classes pesada pela ativação) aproxima-se da proporção global das classes.
+- Elegibilidade confirmada no passo 1 (todas as seeds de desenvolvimento): A–B–A 69,1 % contra 50,6 %; `slide` 72,7 % contra 50,3 %; Agrawal 72,8 % contra ≈ 56 %.
 - Versão da River: 0.27.0.
 
 ## 4. Avaliação e pré-processamento
@@ -85,13 +87,12 @@ Definições comuns:
 
 | Conjunto | Seeds | Uso |
 |---|---|---|
-| Desenvolvimento | A–B–A e `slide`: 100–119 (20); Agrawal: 100–109 (10); Elec2: 1 corrida | medidas do B0 (passo 1) e tuning |
-| Avaliação | 1–10 (10) nos sintéticos; 1 corrida no Elec2 | resultados finais; usadas uma única vez |
+| Desenvolvimento | A–B–A e `slide`: 100–119 (20); Agrawal: 100–109 (10) | medidas do B0 (passo 1) e tuning |
+| Avaliação | 1–10 (10) | resultados finais; usadas uma única vez |
 
 - Conjuntos disjuntos: a configuração é escolhida sem ver os dados dos resultados reportados.
 - **20 seeds de desenvolvimento no A–B–A e no `slide`.** Com 10 seeds e dp ≈ 1,6 p.p. (piloto do A–B–A), LI ≈ d̄ − 1,15 p.p.: uma configuração igual ao B0 seria rejeitada pela margem de 1 p.p. Com 20, LI ≈ d̄ − 0,75 p.p.
 - **10 no Agrawal:** o dp da diferença é ≈ 0,01 p.p.
-- **Elec2:** stream fixo e modelo determinístico; repetir daria o mesmo.
 - Em cada stream reporta-se a menor diferença detetável com as seeds de avaliação (potência 80 %, α = 0,05).
 
 ## 7. Grelhas de hiperparâmetros
@@ -127,7 +128,7 @@ Justificações:
 
 Os critérios 1 a 3 aplicam-se ao A–B–A e ao `slide`; no Agrawal (controlo negativo) só se reporta. Resultado: o A–B–A e o `slide` passaram; o Agrawal falhou, como esperado (≈ 95 % das regras removidas são recriadas). Outputs em `results/check_grids/final_*.txt`.
 
-**Elec2 (sem tuning).** Cada variante usa a configuração escolhida nos sintéticos, transferida. Os parâmetros sem escala (k do S2, percentil de θ do S3) são os escolhidos mais vezes nos três streams; em empate, o mais conservador. Os parâmetros com escala de tempo (H, H₀, m) são o valor escolhido / s do seu stream, mediano nos três streams, × s do Elec2. O θ é o percentil escolhido, medido no B0 do Elec2.
+**Elec2.** Excluído (secção 3); não há regra de transferência.
 
 ## 8. Escolha da configuração e definição de "melhor"
 
@@ -160,7 +161,7 @@ Todas são calculadas depois do warm-up, salvo indicação em contrário.
 | Compression ratio | regras médias da variante / regras médias do B0 |
 | Remoções | nº de regras removidas pelo pruning |
 | Regras recriadas | regra nova cujo centro fica a menos de σ (Chebyshev, σ da removida) de uma regra removida em qualquer momento anterior; cada removida conta uma vez |
-| Recriação precoce | recriação em que a regra foi removida e recriada no mesmo segmento do stream (entre mudanças conhecidas: A–B–A, as 3 fases; `slide`, os 3 terços; Agrawal, antes e depois do drift). Taxa = recriações precoces / remoções. Não existe no Elec2 |
+| Recriação precoce | recriação em que a regra foi removida e recriada no mesmo segmento do stream (entre mudanças conhecidas: A–B–A, as 3 fases; `slide`, os 3 terços; Agrawal, antes e depois do drift). Taxa = recriações precoces / remoções. |
 | Recuperação após drift | accuracy em janela antes do drift, mínimo depois, e observações até voltar a 95 % do valor anterior (A–B–A e Agrawal: desde o drift; `slide`: desde o fim do drift, com referência ao 1.º terço) |
 | Tempo | total e por observação; corridas com a mesma carga para todos os modelos e ordem aleatorizada |
 | Tamanho do modelo | parâmetros por regra × nº de regras + estado de monitorização (S1: 1, S2: 3, S3: 2 valores por regra) |
@@ -173,8 +174,6 @@ Só nos streams sintéticos, **cada stream em separado**, com cada seed de avali
 - tabela por stream com média ± desvio padrão.
 
 O LI responde a "quanto se perde, no máximo?" (não-inferioridade); o Wilcoxon responde a "há diferença?". Usam-se os dois. Um teste não significativo não prova igualdade: reporta-se a menor diferença detetável.
-
-**Elec2:** à parte, sem teste estatístico, com um classificador no-change (prevê a label anterior) como referência.
 
 **Agrawal:** antes de interpretar a compressão, verifica-se a recriação.
 
@@ -198,7 +197,7 @@ A conclusão principal só se mantém se a ordem das variantes não mudar; se mu
 5. No S2 o mesmo H₀ protege as regras novas e define o mínimo de todas: baixo dá recriação em massa, alto torna o S2 parecido com o S1.
 6. Normalização com o stream inteiro (leakage leve, igual para todos).
 7. O pruning atua durante o warm-up (igual para todos).
-8. No Elec2 sem `date`, o B0 não é exatamente o do benchmark do professor.
+8. **Sem dados reais.** O Elec2 foi excluído porque o B0 não aprende nele (+2,3 p.p. sobre a classe maioritária); a conclusão vale só para os geradores sintéticos. O pruning foi implementado sobre o UnimNeuron Safe, que não aprende em streams de dimensão mais alta (Elec2, RBF); a variante PA aprende no Elec2, mas mudar de baseline está fora do âmbito.
 9. O RandomRBFDrift foi excluído porque o B0 não aprende nele: o drift contínuo "clássico" não está coberto.
 
 ## 13. Pipeline

@@ -34,6 +34,8 @@ Histórico de todas as decisões do protocolo, por ordem de data: o que se decid
 | 29/11 | Recriação precoce (mesmo segmento); taxa > 0,5 = churn | Agrawal: S2 e S3 chegavam a 0,51–0,54 de compressão com ≈ 96 % de recriação |
 | 29/11 | **Grelhas congeladas** | verificação estrutural nos três streams sintéticos |
 | 29/11 | Protocolo separado em `PROTOCOL.md` (em vigor) e `DECISIONS_LOG.md` (histórico) | o protocolo tinha camadas de versões abandonadas |
+| 29/11 | Passo 1 corrido com todas as seeds; `grids.json` congelado | elegibilidade confirmada nos três sintéticos |
+| 29/11 | **Elec2 excluído** | B0 59,9 % contra 57,6 % da classe maioritária (+2,3 p.p. < 5 p.p.) |
 
 ---
 
@@ -104,6 +106,12 @@ Nenhuma corrida teve remoções por capacidade.
 | A–B–A | 0,52–0,63 | 0,44–0,54 (recriação 0,55–0,73) | 0,38–0,52 | passou |
 | `slide` | 0,58–0,78 | 0,34–0,65 (recriação até 0,84) | 0,41–0,73 | passou |
 | Agrawal | 0,88–1,26 (as mesmas 14 remoções) | 0,51–1,12 | 0,54–1,07 | falhou, como esperado (≈ 95 % de recriação) |
+
+### Passo 1 e exclusão do Elec2 (29/11)
+
+Passo 1 (`t09/grids.py`, B0 em todas as seeds de desenvolvimento): A–B–A s = 33, Δ_med = 6,9, θ = 0,70/0,75/0,83, B0 69,1 % (classe maioritária 50,6 %); `slide` s = 40, Δ_med = 7,9, θ = 0,65/0,70/0,78, B0 72,7 % (50,3 %); Agrawal s = 14, Δ_med = 2,7, θ = 0,85/0,87/0,90, B0 72,8 % (≈ 56 % no piloto); Elec2 s = 29, Δ_med = 4,3, θ = 0,97/0,99/1,03, B0 59,9 % (classe maioritária 57,6 %). Máximo de regras do B0: 256 (`slide`). Os valores com todas as seeds ficaram próximos dos medidos com 4 seeds, e as grelhas escritas à mão continuam coerentes com eles.
+
+**Elec2 excluído** pela regra de elegibilidade (B0 ≥ 5 p.p. acima da classe maioritária), fixada antes de qualquer corrida: +2,3 p.p. Não é efeito de remover a `date`: no benchmark do professor (`exp_sota_comparison.py`: primeiras 10 000 obs., 8 features com `date`, min-max, prequential, uma corrida) o Safe tem 59,1 % (macro-F1 0,603), contra 57–80 % dos outros modelos. A variante UnimNeuron PA, com as mesmas regras e ativações mas um classificador linear sobre as ativações, chega a 79,7 %. Na ablação do professor, mudar o modo de agregação do Safe ou tirar os pesos das features deixa-o em 59,1–59,3 %. O θ do S3 medido no Elec2 (p5 = 1,03) indica que o uso das regras vivas é praticamente uniforme. Explicação proposta: a contribuição h_j = w_j·a_j + (1 − w_j)·0,5, com w_j ∈ [0,2; 1], fica perto de 0,5 nas features fracas; a ativação (média dos h_j na maior parte dos casos) de regras próximas e afastadas torna-se parecida; e a previsão, que é a média dos histogramas de classes pesada pela ativação, aproxima-se da proporção global das classes. O mesmo mecanismo explica o RBF. Consequência: o estudo fica sem dados reais (limitação).
 
 ### Recriação precoce e churn (29/11)
 
