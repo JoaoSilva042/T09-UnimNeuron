@@ -37,6 +37,7 @@ Histórico de todas as decisões do protocolo, por ordem de data: o que se decid
 | 29/11 | Passo 1 corrido com todas as seeds; `grids.json` congelado | elegibilidade confirmada nos três sintéticos |
 | 29/11 | **Elec2 excluído** | B0 59,9 % contra 57,6 % da classe maioritária (+2,3 p.p. < 5 p.p.) |
 | 30/11 | Tuning (1 400 corridas) e escolha das configurações | `t09/choose.py`; taxa de churn agregada nas seeds; t exato |
+| 30/11 | Avaliação final, análise, notebooks e verificações de robustez | com N = 15 000 a vencedora no A–B–A passa de S2 para S3 |
 
 ---
 
@@ -117,6 +118,24 @@ Passo 1 (`t09/grids.py`, B0 em todas as seeds de desenvolvimento): A–B–A s =
 ### Tuning e escolha das configurações (30/11)
 
 Tuning (`t09/tune.py`): 1 400 corridas (A–B–A 560, `slide` 560, Agrawal 280), nenhuma inválida por capacidade. Escolha (`t09/choose.py`, regra 8.1). Detalhes de implementação fixados antes de correr a escolha: taxa de recriação precoce de uma configuração = soma das recriações precoces / soma das remoções nas seeds de desenvolvimento (mais estável do que a média das taxas por seed); t₀,₉₇₅ exato (2,093 com 20 seeds; 2,262 com 10). Resultados em `results/tuning/summary.csv` e `results/chosen.json`.
+
+### Avaliação final, análise e verificações depois dos resultados (30/11)
+
+Avaliação (`t09/evaluate.py`, seeds 1–10, 120 corridas) e análise (`t09/analysis.py`, `results/analysis/`). Melhor variante (8.2): A–B–A **S2**, `slide` **S1**, Agrawal nenhuma de forma válida (todas as variantes com churn). Não muda com margem de 0,5 ou 2 p.p. nem com warm-up de 100 ou 400. Notebooks: `notebooks/results.ipynb` (resultados legíveis), `notebooks/robustness.ipynb` (verificações), `notebooks/figures.ipynb` (figuras em `results/figures/`).
+
+**Verificações pré-registadas feitas agora:**
+- *Sensibilidade à configuração* (tuning): no A–B–A, S1 e S2 têm 8 de 9 combinações elegíveis sem churn e o S3 tem 0; no `slide`, S1 9, S3 7 e S2 2 (as restantes são churn).
+- *Outro N no A–B–A (15 000, mesmas configurações)*: **a vencedora muda de S2 para S3.** Com fases três vezes mais longas, o S3 passa a ser não-inferior (LI +3,47; com N = 5 000 era −1,14), e o S2 passa a ter churn (taxa precoce 0,54 > 0,5). Entre S1 (0,46 das regras) e S3 (0,45), a regra 8.2 escolhe o mais compacto, por uma diferença mínima. Em accuracy a ordem mantém-se (Friedman: S1 1,5; S2 1,6; S3 2,9; B0 4,0; p = 1,3e-5), e as três variantes ganham ao B0 (+5,5 a +7,9 p.p.). Conclusão: a vantagem do pruning sobre o B0 é robusta ao comprimento, mas a escolha da "melhor" variante no A–B–A não é. O S3 precisa de fases longas para acompanhar, e o limite de 0,5 do churn e diferenças mínimas de compressão decidem o resultado.
+
+**Verificações exploratórias (acrescentadas depois de ver os resultados; reportar como tal):**
+- Deixar uma seed de fora: a vencedora não muda em nenhuma das 10 repetições, em nenhum stream.
+- Macro-F1 em vez de accuracy: as mesmas vencedoras.
+- Curva de compromisso (tuning): no A–B–A, todas as combinações do S3 ficam abaixo das do S1/S2 em qualquer nível de compressão.
+- Mecanismo (A–B–A, fase B, seeds 1–5): ≈ 39 % do peso da previsão do B0 vem de regras do conceito A, contra ≈ 4 % no S1; accuracy na fase B 59 % contra 69 %. A comparação "peso alto vs baixo" dentro do B0 está confundida pela posição do ponto (zona de sobreposição de A e B) e não é usada.
+
+**Notas sobre métricas, descobertas depois dos resultados:**
+- *Recuperação a 95 %* (secção 9 do protocolo): pouco informativa. No A–B–A a referência é a accuracy no conceito A, e o conceito B pode ser intrinsecamente mais difícil. No Agrawal o drift é gradual (1 000 obs. centradas no ponto de drift), e a referência já está a meio da transição. Reporta-se como definida, com esta limitação; a reação ao drift é descrita pelas curvas de accuracy em janela.
+- *Tempo por observação*: depende quase só do nº de regras (correlação 0,97–1,00 nas variantes), mas cada regra custa ≈ 0,084 ms nas variantes contra ≈ 0,054 no B0 (+55 %). As variantes calculam as ativações duas vezes por observação (no `predict` e na monitorização) e atualizam o estado por regra. No Agrawal, onde o S1 só reduz para 0,79 das regras, o S1 fica mais lento do que o B0. Reutilizar as ativações do `predict` reduziria o custo sem mudar nenhuma decisão do modelo: fica como limitação da implementação e trabalho futuro.
 
 ### Recriação precoce e churn (29/11)
 

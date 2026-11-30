@@ -225,3 +225,4 @@ results/grids/*
 results/tuning/*
 !results/tuning/summary.csv
 !results/analysis/
+!results/figures/

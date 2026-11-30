@@ -211,6 +211,6 @@ A conclusão principal só se mantém se a ordem das variantes não mudar; se mu
 | 3. Tuning | `t09/tune.py` | `results/tuning/` | feito |
 | 4. Escolha | `t09/choose.py` | `results/chosen.json` | feito |
 | 5. Avaliação | `t09/evaluate.py` | `results/eval/` | feito |
-| 6. Análise | `t09/analysis.py` | `results/analysis/` | números feitos; figuras por fazer |
+| 6. Análise | `t09/analysis.py`; `notebooks/` | `results/analysis/`, `results/figures/` | feito |
 
 Cada corrida grava um CSV (uma linha por observação) e um JSON com a configuração, os parâmetros efetivos, o resumo (incluindo as recriações precoces), os pares (removida, recriada), o commit do git e as versões.
