@@ -1,0 +1,36 @@
+(unimneuron-evolvingnf) joaosilva@MacBook-Air-de-Joao UnimNeuron-EvolvingNF % uv run python -m t09.check_grids --stream agrawal --seeds 100 101 102 103 --check-seeds 100 101
+agrawal: s = 15.0  d_med = 2.8  theta p1/p2/p5 = [0.8536, 0.87, 0.8998]
+
+B0 mean rules: 84.5
+var params                                           comp  pruned  recr
+S1  {'H': 25}                                       0.923     196   186
+S1  {'H': 40}                                       1.119      66    64
+S1  {'H': 60}                                       1.207      27    26
+S1  {'H': 100}                                      0.943      14    14
+S1  {'H': 150}                                      0.914      14    14
+S1  {'H': 250}                                      1.211      14    14
+S1  {'H': 400}                                      1.025      14    14
+S1  {'H': 600}                                      1.257      14    14
+S1  {'H': 1000}                                     0.882      14    14
+   -> criterion 2 FAILED (not monotone)
+   -> criterion 3 FAILED (range 0.923 .. 0.882)
+S2  {'H': 10, 'k': 6}                               0.706     470   460
+S2  {'H': 10, 'k': 8}                               1.123     227   219
+S2  {'H': 10, 'k': 10}                              1.010     170   164
+S2  {'H': 13, 'k': 6}                               0.514     242   232
+S2  {'H': 13, 'k': 8}                               0.867     129   122
+S2  {'H': 13, 'k': 10}                              0.692     111   105
+S2  {'H': 16, 'k': 6}                               0.571     156   148
+S2  {'H': 16, 'k': 8}                               0.713      92    83
+S2  {'H': 16, 'k': 10}                              0.754      79    73
+S3  {'alpha': 0.033333, 'theta': 0.8536, 'G': 30}   0.977     499   486
+S3  {'alpha': 0.033333, 'theta': 0.87, 'G': 30}     0.784     771   756
+S3  {'alpha': 0.033333, 'theta': 0.8998, 'G': 30}   0.544    1207  1177
+S3  {'alpha': 0.016667, 'theta': 0.8536, 'G': 60}   1.019     264   254
+S3  {'alpha': 0.016667, 'theta': 0.87, 'G': 60}     1.071     362   350
+S3  {'alpha': 0.016667, 'theta': 0.8998, 'G': 60}   0.579     699   679
+S3  {'alpha': 0.008333, 'theta': 0.8536, 'G': 120}  0.796     164   154
+S3  {'alpha': 0.008333, 'theta': 0.87, 'G': 120}    0.547     244   232
+S3  {'alpha': 0.008333, 'theta': 0.8998, 'G': 120}  0.872     368   356
+
+SOME CRITERIA FAILED

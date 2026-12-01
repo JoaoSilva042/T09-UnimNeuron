@@ -1,0 +1,980 @@
+{
+  "aba": {
+    "per_model": {
+      "B0": {
+        "acc": [
+          69.125,
+          2.300761
+        ],
+        "f1": [
+          68.782801,
+          2.435338
+        ],
+        "rules_mean": [
+          59.849646,
+          2.881409
+        ],
+        "rules_max": [
+          78.5,
+          4.813176
+        ],
+        "rules_final": [
+          78.5,
+          4.813176
+        ],
+        "time_ms_per_obs": [
+          3.345724,
+          0.361748
+        ],
+        "model_size": [
+          478.797167,
+          23.051273
+        ],
+        "removed": [
+          0,
+          0.0
+        ],
+        "recreated": [
+          0,
+          0.0
+        ],
+        "recreated_early": [
+          0,
+          0.0
+        ],
+        "compression": 1.0,
+        "early_rate": 0.0,
+        "recovery": [
+          {
+            "min_mean": 0.5296,
+            "t_min_mean": 1380,
+            "recovered": 3,
+            "recovery_obs_median": 2200
+          },
+          {
+            "min_mean": 0.5586,
+            "t_min_mean": 330,
+            "recovered": 8,
+            "recovery_obs_median": 100.0
+          }
+        ]
+      },
+      "S1": {
+        "acc": [
+          74.604167,
+          1.524207
+        ],
+        "f1": [
+          74.4055,
+          1.514469
+        ],
+        "rules_mean": [
+          28.785333,
+          1.822284
+        ],
+        "rules_max": [
+          45.1,
+          1.969207
+        ],
+        "rules_final": [
+          41.3,
+          4.945256
+        ],
+        "time_ms_per_obs": [
+          2.5267,
+          0.381062
+        ],
+        "model_size": [
+          259.068,
+          16.400554
+        ],
+        "removed": [
+          76.7,
+          4.423423
+        ],
+        "recreated": [
+          44.7,
+          5.45792
+        ],
+        "recreated_early": [
+          23.6,
+          3.405877
+        ],
+        "compression": 0.480961,
+        "early_rate": 0.307692,
+        "recovery": [
+          {
+            "min_mean": 0.6052,
+            "t_min_mean": 1600,
+            "recovered": 2,
+            "recovery_obs_median": 2000.0
+          },
+          {
+            "min_mean": 0.6152,
+            "t_min_mean": 620,
+            "recovered": 8,
+            "recovery_obs_median": 800.0
+          }
+        ]
+      },
+      "S2": {
+        "acc": [
+          74.804167,
+          1.405567
+        ],
+        "f1": [
+          74.621015,
+          1.453171
+        ],
+        "rules_mean": [
+          27.126917,
+          1.834284
+        ],
+        "rules_max": [
+          40.5,
+          3.566822
+        ],
+        "rules_final": [
+          36.4,
+          4.299871
+        ],
+        "time_ms_per_obs": [
+          2.367984,
+          0.271852
+        ],
+        "model_size": [
+          298.396083,
+          20.17712
+        ],
+        "removed": [
+          95.1,
+          9.666092
+        ],
+        "recreated": [
+          62.2,
+          7.254118
+        ],
+        "recreated_early": [
+          38.2,
+          6.390966
+        ],
+        "compression": 0.453251,
+        "early_rate": 0.401682,
+        "recovery": [
+          {
+            "min_mean": 0.6034,
+            "t_min_mean": 1810,
+            "recovered": 1,
+            "recovery_obs_median": 3300
+          },
+          {
+            "min_mean": 0.606,
+            "t_min_mean": 600,
+            "recovered": 7,
+            "recovery_obs_median": 800
+          }
+        ]
+      },
+      "S3": {
+        "acc": [
+          70.385417,
+          2.90675
+        ],
+        "f1": [
+          69.772382,
+          3.350949
+        ],
+        "rules_mean": [
+          28.893604,
+          1.891861
+        ],
+        "rules_max": [
+          45.9,
+          4.067486
+        ],
+        "rules_final": [
+          31.9,
+          6.806043
+        ],
+        "time_ms_per_obs": [
+          2.501582,
+          0.182076
+        ],
+        "model_size": [
+          288.936042,
+          18.918609
+        ],
+        "removed": [
+          73.6,
+          8.474799
+        ],
+        "recreated": [
+          34.2,
+          7.036413
+        ],
+        "recreated_early": [
+          14,
+          3.800585
+        ],
+        "compression": 0.48277,
+        "early_rate": 0.190217,
+        "recovery": [
+          {
+            "min_mean": 0.5546,
+            "t_min_mean": 2470,
+            "recovered": 3,
+            "recovery_obs_median": 3000
+          },
+          {
+            "min_mean": 0.5556,
+            "t_min_mean": 770,
+            "recovered": 7,
+            "recovery_obs_median": 1000
+          }
+        ]
+      }
+    },
+    "vs_B0": {
+      "acc": {
+        "S1": {
+          "diff_mean": 5.479167,
+          "diff_sd": 1.700808,
+          "LI": 4.262459,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 55.0,
+          "mde": 1.50682,
+          "holm_p": 0.005859
+        },
+        "S2": {
+          "diff_mean": 5.679167,
+          "diff_sd": 2.194559,
+          "LI": 4.109244,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 55.0,
+          "mde": 1.944255,
+          "holm_p": 0.005859
+        },
+        "S3": {
+          "diff_mean": 1.260417,
+          "diff_sd": 3.352265,
+          "LI": -1.137694,
+          "wilcoxon_p": 0.275391,
+          "W_plus": 39.0,
+          "mde": 2.969918,
+          "holm_p": 0.275391
+        }
+      },
+      "rules_mean": {
+        "S1": {
+          "diff_mean": -31.064312,
+          "diff_sd": 3.044841,
+          "LI": -33.242502,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 2.697558,
+          "holm_p": 0.005859
+        },
+        "S2": {
+          "diff_mean": -32.722729,
+          "diff_sd": 3.808072,
+          "LI": -35.446912,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 3.373738,
+          "holm_p": 0.005859
+        },
+        "S3": {
+          "diff_mean": -30.956042,
+          "diff_sd": 3.093916,
+          "LI": -33.169337,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 2.741035,
+          "holm_p": 0.005859
+        }
+      }
+    },
+    "robustness": {
+      "margin_0.5": {
+        "variant": "S2",
+        "reason": "non-inferior"
+      },
+      "margin_2.0": {
+        "variant": "S2",
+        "reason": "non-inferior"
+      },
+      "warmup_100": {
+        "variant": "S2",
+        "reason": "non-inferior"
+      },
+      "warmup_400": {
+        "variant": "S2",
+        "reason": "non-inferior"
+      }
+    },
+    "friedman": {
+      "acc": {
+        "mean_ranks": {
+          "B0": 3.5,
+          "S1": 1.7,
+          "S2": 1.4,
+          "S3": 3.4
+        },
+        "chi2": 21.96,
+        "p": 6.6e-05,
+        "nemenyi_cd": 1.483
+      },
+      "rules_mean": {
+        "mean_ranks": {
+          "B0": 4.0,
+          "S1": 2.1,
+          "S2": 1.6,
+          "S3": 2.3
+        },
+        "chi2": 19.56,
+        "p": 0.000209,
+        "nemenyi_cd": 1.483
+      }
+    },
+    "best": {
+      "variant": "S2",
+      "reason": "non-inferior"
+    }
+  },
+  "slide": {
+    "per_model": {
+      "B0": {
+        "acc": [
+          75.093434,
+          3.010377
+        ],
+        "f1": [
+          74.096554,
+          3.465162
+        ],
+        "rules_mean": [
+          139.369843,
+          4.77411
+        ],
+        "rules_max": [
+          235.9,
+          8.372574
+        ],
+        "rules_final": [
+          235.9,
+          8.372574
+        ],
+        "time_ms_per_obs": [
+          7.773949,
+          0.31417
+        ],
+        "model_size": [
+          1114.958747,
+          38.19288
+        ],
+        "removed": [
+          0,
+          0.0
+        ],
+        "recreated": [
+          0,
+          0.0
+        ],
+        "recreated_early": [
+          0,
+          0.0
+        ],
+        "compression": 1.0,
+        "early_rate": 0.0,
+        "recovery": [
+          {
+            "min_mean": 0.5638,
+            "t_min_mean": 2640,
+            "recovered": 3,
+            "recovery_obs_median": 4200
+          }
+        ]
+      },
+      "S1": {
+        "acc": [
+          81.822222,
+          1.873425
+        ],
+        "f1": [
+          81.772692,
+          1.913267
+        ],
+        "rules_mean": [
+          79.810939,
+          4.569584
+        ],
+        "rules_max": [
+          120.2,
+          10.19586
+        ],
+        "rules_final": [
+          119.9,
+          9.960477
+        ],
+        "time_ms_per_obs": [
+          6.479142,
+          0.549714
+        ],
+        "model_size": [
+          718.298455,
+          41.126255
+        ],
+        "removed": [
+          157.2,
+          13.38988
+        ],
+        "recreated": [
+          92.4,
+          10.383748
+        ],
+        "recreated_early": [
+          72.7,
+          7.874713
+        ],
+        "compression": 0.572656,
+        "early_rate": 0.462468,
+        "recovery": [
+          {
+            "min_mean": 0.624,
+            "t_min_mean": 3300,
+            "recovered": 5,
+            "recovery_obs_median": 5100
+          }
+        ]
+      },
+      "S2": {
+        "acc": [
+          82.472222,
+          1.921751
+        ],
+        "f1": [
+          82.403958,
+          1.956897
+        ],
+        "rules_mean": [
+          85.392843,
+          3.980513
+        ],
+        "rules_max": [
+          125.3,
+          9.956014
+        ],
+        "rules_final": [
+          124.8,
+          9.704524
+        ],
+        "time_ms_per_obs": [
+          7.102231,
+          0.389057
+        ],
+        "model_size": [
+          939.321278,
+          43.785645
+        ],
+        "removed": [
+          140.7,
+          8.743887
+        ],
+        "recreated": [
+          68.5,
+          9.743944
+        ],
+        "recreated_early": [
+          55.6,
+          6.619836
+        ],
+        "compression": 0.612707,
+        "early_rate": 0.395167,
+        "recovery": [
+          {
+            "min_mean": 0.6488,
+            "t_min_mean": 3680,
+            "recovered": 6,
+            "recovery_obs_median": 5600.0
+          }
+        ]
+      },
+      "S3": {
+        "acc": [
+          80.117677,
+          1.169633
+        ],
+        "f1": [
+          80.061404,
+          1.216214
+        ],
+        "rules_mean": [
+          86.475449,
+          3.050032
+        ],
+        "rules_max": [
+          128.8,
+          10.206752
+        ],
+        "rules_final": [
+          127.7,
+          9.944848
+        ],
+        "time_ms_per_obs": [
+          7.250265,
+          0.302121
+        ],
+        "model_size": [
+          864.754495,
+          30.500318
+        ],
+        "removed": [
+          138.3,
+          13.038831
+        ],
+        "recreated": [
+          81.5,
+          10.036046
+        ],
+        "recreated_early": [
+          61.3,
+          6.325434
+        ],
+        "compression": 0.620475,
+        "early_rate": 0.443239,
+        "recovery": [
+          {
+            "min_mean": 0.657,
+            "t_min_mean": 3110,
+            "recovered": 9,
+            "recovery_obs_median": 4100
+          }
+        ]
+      }
+    },
+    "vs_B0": {
+      "acc": {
+        "S1": {
+          "diff_mean": 6.728788,
+          "diff_sd": 4.40407,
+          "LI": 3.578246,
+          "wilcoxon_p": 0.003906,
+          "W_plus": 54.0,
+          "mde": 3.901758,
+          "holm_p": 0.011719
+        },
+        "S2": {
+          "diff_mean": 7.378788,
+          "diff_sd": 4.158077,
+          "LI": 4.404222,
+          "wilcoxon_p": 0.003906,
+          "W_plus": 54.0,
+          "mde": 3.683823,
+          "holm_p": 0.011719
+        },
+        "S3": {
+          "diff_mean": 5.024242,
+          "diff_sd": 2.927123,
+          "LI": 2.930265,
+          "wilcoxon_p": 0.003906,
+          "W_plus": 54.0,
+          "mde": 2.593266,
+          "holm_p": 0.011719
+        }
+      },
+      "rules_mean": {
+        "S1": {
+          "diff_mean": -59.558904,
+          "diff_sd": 7.998046,
+          "LI": -65.28047,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 7.085819,
+          "holm_p": 0.005859
+        },
+        "S2": {
+          "diff_mean": -53.977,
+          "diff_sd": 7.018728,
+          "LI": -58.997991,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 6.218198,
+          "holm_p": 0.005859
+        },
+        "S3": {
+          "diff_mean": -52.894394,
+          "diff_sd": 5.977827,
+          "LI": -57.170755,
+          "wilcoxon_p": 0.001953,
+          "W_plus": 0,
+          "mde": 5.296018,
+          "holm_p": 0.005859
+        }
+      }
+    },
+    "robustness": {
+      "margin_0.5": {
+        "variant": "S1",
+        "reason": "non-inferior"
+      },
+      "margin_2.0": {
+        "variant": "S1",
+        "reason": "non-inferior"
+      },
+      "warmup_100": {
+        "variant": "S1",
+        "reason": "non-inferior"
+      },
+      "warmup_400": {
+        "variant": "S1",
+        "reason": "non-inferior"
+      }
+    },
+    "friedman": {
+      "acc": {
+        "mean_ranks": {
+          "B0": 3.7,
+          "S1": 2.0,
+          "S2": 1.5,
+          "S3": 2.8
+        },
+        "chi2": 16.68,
+        "p": 0.000822,
+        "nemenyi_cd": 1.483
+      },
+      "rules_mean": {
+        "mean_ranks": {
+          "B0": 4.0,
+          "S1": 1.1,
+          "S2": 2.2,
+          "S3": 2.7
+        },
+        "chi2": 26.04,
+        "p": 9e-06,
+        "nemenyi_cd": 1.483
+      }
+    },
+    "best": {
+      "variant": "S1",
+      "reason": "non-inferior"
+    }
+  },
+  "agrawal": {
+    "per_model": {
+      "B0": {
+        "acc": [
+          72.990909,
+          0.265586
+        ],
+        "f1": [
+          72.841305,
+          0.279911
+        ],
+        "rules_mean": [
+          81.844121,
+          19.914399
+        ],
+        "rules_max": [
+          129.2,
+          32.05828
+        ],
+        "rules_final": [
+          129.2,
+          32.05828
+        ],
+        "time_ms_per_obs": [
+          4.44789,
+          1.073433
+        ],
+        "model_size": [
+          1800.570667,
+          438.116785
+        ],
+        "removed": [
+          0,
+          0.0
+        ],
+        "recreated": [
+          0,
+          0.0
+        ],
+        "recreated_early": [
+          0,
+          0.0
+        ],
+        "compression": 1.0,
+        "early_rate": 0.0,
+        "recovery": [
+          {
+            "min_mean": 0.5394,
+            "t_min_mean": 110,
+            "recovered": 10,
+            "recovery_obs_median": 100.0
+          }
+        ]
+      },
+      "S1": {
+        "acc": [
+          72.985354,
+          0.262912
+        ],
+        "f1": [
+          72.834383,
+          0.277072
+        ],
+        "rules_mean": [
+          64.272288,
+          19.551265
+        ],
+        "rules_max": [
+          97.3,
+          33.754177
+        ],
+        "rules_final": [
+          93.2,
+          32.957211
+        ],
+        "time_ms_per_obs": [
+          5.383524,
+          1.650964
+        ],
+        "model_size": [
+          1478.262621,
+          449.679087
+        ],
+        "removed": [
+          185.7,
+          19.832913
+        ],
+        "recreated": [
+          174.6,
+          20.511244
+        ],
+        "recreated_early": [
+          168,
+          20.805982
+        ],
+        "compression": 0.785301,
+        "early_rate": 0.904685,
+        "recovery": [
+          {
+            "min_mean": 0.5368,
+            "t_min_mean": 110,
+            "recovered": 10,
+            "recovery_obs_median": 100.0
+          }
+        ]
+      },
+      "S2": {
+        "acc": [
+          72.980303,
+          0.263687
+        ],
+        "f1": [
+          72.828704,
+          0.278196
+        ],
+        "rules_mean": [
+          51.782596,
+          8.755158
+        ],
+        "rules_max": [
+          74.8,
+          12.976903
+        ],
+        "rules_final": [
+          65.2,
+          12.795833
+        ],
+        "time_ms_per_obs": [
+          4.355721,
+          0.754596
+        ],
+        "model_size": [
+          1294.564899,
+          218.878955
+        ],
+        "removed": [
+          385.1,
+          37.480217
+        ],
+        "recreated": [
+          364.6,
+          38.670115
+        ],
+        "recreated_early": [
+          352.6,
+          37.765946
+        ],
+        "compression": 0.632698,
+        "early_rate": 0.915606,
+        "recovery": [
+          {
+            "min_mean": 0.5362,
+            "t_min_mean": 110,
+            "recovered": 10,
+            "recovery_obs_median": 100.0
+          }
+        ]
+      },
+      "S3": {
+        "acc": [
+          72.977273,
+          0.263781
+        ],
+        "f1": [
+          72.825482,
+          0.278269
+        ],
+        "rules_mean": [
+          48.492561,
+          10.465041
+        ],
+        "rules_max": [
+          70.9,
+          15.573838
+        ],
+        "rules_final": [
+          64.1,
+          17.032322
+        ],
+        "time_ms_per_obs": [
+          4.056775,
+          0.92267
+        ],
+        "model_size": [
+          1163.821455,
+          251.160985
+        ],
+        "removed": [
+          1211.6,
+          37.795355
+        ],
+        "recreated": [
+          1177.8,
+          37.984792
+        ],
+        "recreated_early": [
+          1157.4,
+          37.044118
+        ],
+        "compression": 0.592499,
+        "early_rate": 0.955266,
+        "recovery": [
+          {
+            "min_mean": 0.5356,
+            "t_min_mean": 110,
+            "recovered": 10,
+            "recovery_obs_median": 100.0
+          }
+        ]
+      }
+    },
+    "vs_B0": {
+      "acc": {
+        "S1": {
+          "diff_mean": -0.005556,
+          "diff_sd": 0.01292,
+          "LI": -0.014798,
+          "wilcoxon_p": 0.214844,
+          "W_plus": 12.0,
+          "mde": 0.011447,
+          "holm_p": 0.214844
+        },
+        "S2": {
+          "diff_mean": -0.010606,
+          "diff_sd": 0.012245,
+          "LI": -0.019365,
+          "wilcoxon_p": 0.027344,
+          "W_plus": 4.0,
+          "mde": 0.010848,
+          "holm_p": 0.082031
+        },
+        "S3": {
+          "diff_mean": -0.013636,
+          "diff_sd": 0.016331,
+          "LI": -0.025319,
+          "wilcoxon_p": 0.03125,
+          "W_plus": 3.0,
+          "mde": 0.014468,
+          "holm_p": 0.082031
+        }
+      },
+      "rules_mean": {
+        "S1": {
+          "diff_mean": -17.571833,
+          "diff_sd": 21.931394,
+          "LI": -33.260905,
+          "wilcoxon_p": 0.027344,
+          "W_plus": 6.0,
+          "mde": 19.429981,
+          "holm_p": 0.027344
+        },
+        "S2": {
+          "diff_mean": -30.061525,
+          "diff_sd": 23.317968,
+          "LI": -46.74251,
+          "wilcoxon_p": 0.003906,
+          "W_plus": 1.0,
+          "mde": 20.658407,
+          "holm_p": 0.011719
+        },
+        "S3": {
+          "diff_mean": -33.351561,
+          "diff_sd": 27.401665,
+          "LI": -52.953902,
+          "wilcoxon_p": 0.003906,
+          "W_plus": 1.0,
+          "mde": 24.276332,
+          "holm_p": 0.011719
+        }
+      }
+    },
+    "robustness": {
+      "margin_0.5": {
+        "variant": "S3",
+        "reason": "non-inferior (only churn variants)"
+      },
+      "margin_2.0": {
+        "variant": "S3",
+        "reason": "non-inferior (only churn variants)"
+      },
+      "warmup_100": {
+        "variant": "S3",
+        "reason": "non-inferior (only churn variants)"
+      },
+      "warmup_400": {
+        "variant": "S3",
+        "reason": "non-inferior (only churn variants)"
+      }
+    },
+    "friedman": {
+      "acc": {
+        "mean_ranks": {
+          "B0": 2.0,
+          "S1": 2.2,
+          "S2": 2.85,
+          "S3": 2.95
+        },
+        "chi2": 3.99,
+        "p": 0.262546,
+        "nemenyi_cd": 1.483
+      },
+      "rules_mean": {
+        "mean_ranks": {
+          "B0": 3.7,
+          "S1": 2.5,
+          "S2": 2.0,
+          "S3": 1.8
+        },
+        "chi2": 13.08,
+        "p": 0.004467,
+        "nemenyi_cd": 1.483
+      }
+    },
+    "best": {
+      "variant": "S3",
+      "reason": "non-inferior (only churn variants)"
+    }
+  }
+}

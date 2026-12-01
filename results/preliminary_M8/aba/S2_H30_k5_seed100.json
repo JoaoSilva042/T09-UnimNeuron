@@ -1,0 +1,54 @@
+{
+  "stream": "aba",
+  "stream_info": {
+    "n_features": 2,
+    "n_classes": 2,
+    "drift_points": [
+      1666,
+      3333
+    ],
+    "generator": "aba",
+    "params": {
+      "A": "U[0,0.6]^2, y=1[x0>0.3]",
+      "B": "U[0.4,1]^2, y=1[x1>0.7]"
+    }
+  },
+  "seed": 100,
+  "n": 5000,
+  "variant": "S2",
+  "model_class": "S2Adaptive",
+  "max_rules": 1000,
+  "params": {
+    "H": 30,
+    "k": 5
+  },
+  "params_effective": {
+    "beta": 0.9,
+    "act_min_rel": 0.3,
+    "dist_factor_rel": 3.0,
+    "H": 30,
+    "prune_every": 1,
+    "recreate_window": 500,
+    "k": 5.0,
+    "n_min": 6
+  },
+  "warmup_used_in_summary": 50,
+  "summary": {
+    "accuracy_after_warmup": 0.721010101010101,
+    "rules_mean": 25.2522,
+    "rules_max": 36,
+    "rules_final": 36,
+    "n_created": 130,
+    "n_pruned": 94,
+    "n_recreated": 41,
+    "n_class_blocks": 0,
+    "capacity_deletions": 0,
+    "valid": true,
+    "time_total_s": 5.564,
+    "time_per_obs_ms": 1.1127
+  },
+  "git_commit": "a49e378",
+  "date": "2026-11-20T22:45:09",
+  "python": "3.12.14",
+  "numpy": "2.5.4"
+}

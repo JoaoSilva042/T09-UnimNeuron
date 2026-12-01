@@ -1,0 +1,55 @@
+{
+  "stream": "aba",
+  "stream_info": {
+    "n_features": 2,
+    "n_classes": 2,
+    "drift_points": [
+      1666,
+      3333
+    ],
+    "generator": "aba",
+    "params": {
+      "A": "U[0,0.6]^2, y=1[x0>0.3]",
+      "B": "U[0.4,1]^2, y=1[x1>0.7]"
+    }
+  },
+  "seed": 100,
+  "n": 5000,
+  "variant": "S3",
+  "model_class": "S3EMA",
+  "max_rules": 1000,
+  "params": {
+    "alpha": 0.01,
+    "theta": 0.3
+  },
+  "params_effective": {
+    "beta": 0.9,
+    "act_min_rel": 0.3,
+    "dist_factor_rel": 3.0,
+    "H": 200,
+    "prune_every": 1,
+    "recreate_window": 500,
+    "alpha": 0.01,
+    "theta": 0.3,
+    "G": 200
+  },
+  "warmup_used_in_summary": 50,
+  "summary": {
+    "accuracy_after_warmup": 0.6654545454545454,
+    "rules_mean": 41.5888,
+    "rules_max": 57,
+    "rules_final": 53,
+    "n_created": 80,
+    "n_pruned": 27,
+    "n_recreated": 0,
+    "n_class_blocks": 0,
+    "capacity_deletions": 0,
+    "valid": true,
+    "time_total_s": 8.746,
+    "time_per_obs_ms": 1.7493
+  },
+  "git_commit": "a49e378",
+  "date": "2026-11-20T22:47:04",
+  "python": "3.12.14",
+  "numpy": "2.5.4"
+}
