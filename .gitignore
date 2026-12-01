@@ -226,3 +226,4 @@ results/tuning/*
 !results/tuning/summary.csv
 !results/analysis/
 !results/figures/
+!results/preliminary_M8/
