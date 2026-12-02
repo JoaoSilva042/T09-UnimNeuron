@@ -72,6 +72,7 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         dist_factor_rel: float = 3.0,  # d_r <= dist_factor_rel * sigma_r
         H: int = 200,                  # max tolerated inactivity (observations)
         prune_every: int = 1,          # N: inspection interval
+        track_recreation: bool = True,  # bookkeeping only; never changes a model decision
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -80,6 +81,12 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         self.dist_factor_rel = float(dist_factor_rel)
         self.H = int(H)
         self.prune_every = int(prune_every)
+        # recreation tracking (prune_log, _not_recreated, recreation_pairs) is an offline
+        # diagnostic: it grows with the number of removals and costs time in partial_fit.
+        # With track_recreation=False only the removal counter is kept (O(1) memory), and
+        # predictions, rules and removals are exactly the same (used for the runtime runs).
+        self.track_recreation = bool(track_recreation)
+        self._n_pruned = 0
         self.n_recreated = 0
         # (t_removed, t_recreated) of every recreation: bookkeeping only, used after the
         # run to tell recreations within the same stream segment (early) from the others
@@ -114,7 +121,8 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
         for r in self.rules:
             if not hasattr(r, "born_t"):
                 self._init_state(r, t)
-                self._check_recreated(r, t)
+                if self.track_recreation:
+                    self._check_recreated(r, t)
 
     # --------------------------------------------------------------
     # Pieces (kept separate so S2 can reuse / override them)
@@ -181,8 +189,9 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
             best = max(range(len(self.rules)), key=lambda i: self._keep_priority(self.rules[i]))
             cand[best] = False
 
+        self._n_pruned += int(cand.sum())
         for r, c in zip(self.rules, cand):
-            if c:
+            if c and self.track_recreation:
                 entry = (t, r.center.copy(), float(r.sigma))
                 self.prune_log.append(entry)
                 self._not_recreated.append(entry)
@@ -190,7 +199,7 @@ class S1Fixed(CountingMixin, EvolvingNeuroFuzzyUnimSafe):
 
     @property
     def n_pruned_(self) -> int:
-        return len(self.prune_log)
+        return self._n_pruned
 
 
 class S2Adaptive(S1Fixed):

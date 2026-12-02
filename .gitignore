@@ -211,7 +211,6 @@ outputs/
 
 # T09
 .DS_Store
-Claude outputs/
 # results: ignored, except the files that document the frozen protocol
 results/*
 !results/check_grids/
@@ -226,4 +225,3 @@ results/tuning/*
 !results/tuning/summary.csv
 !results/analysis/
 !results/figures/
-!results/preliminary_M8/

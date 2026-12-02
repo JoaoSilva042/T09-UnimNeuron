@@ -27,7 +27,8 @@ def _run_job(job, out_dir):
     t0 = time.perf_counter()
     path, summary = run(job["stream"], job["variant"], job["seed"], job["n"],
                         max_rules=job.get("max_rules", 1000), params=job.get("params", {}),
-                        warmup=job.get("warmup", 0), out_dir=out_dir)
+                        warmup=job.get("warmup", 0), out_dir=out_dir,
+                        track_recreation=job.get("track_recreation", True))
     return job, str(path), summary, time.perf_counter() - t0
 
 

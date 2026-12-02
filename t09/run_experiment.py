@@ -56,7 +56,7 @@ def output_name(stream, variant, seed, params, out_dir="results"):
 
 
 def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir="results",
-        overwrite=False):
+        overwrite=False, track_recreation=True):
     params = params or {}
     folder, name = output_name(stream, variant, seed, params, out_dir)
     if (folder / f"{name}.csv").exists() and not overwrite:
@@ -64,6 +64,9 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
     X, y, info = STREAMS[stream](n, seed)
     model = VARIANTS[variant](n_features=info["n_features"], n_classes=info["n_classes"],
                               max_rules=max_rules, **params)
+    if not track_recreation and hasattr(model, "track_recreation"):
+        model.track_recreation = False   # B0 has no tracking: nothing to switch off
+    tracked = getattr(model, "track_recreation", True)
 
     rows = []
     t_start = time.perf_counter()
@@ -94,7 +97,7 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
     bounds = list(info.get("drift_points", []))
     seg = lambda t: int(np.searchsorted(bounds, t, side="right"))
     pairs = list(getattr(model, "recreation_pairs", []))
-    n_early = sum(1 for tp, tr in pairs if seg(tp) == seg(tr)) if bounds else None
+    n_early = sum(1 for tp, tr in pairs if seg(tp) == seg(tr)) if (bounds and tracked) else None
     eval_part = arr[warmup:]
     summary = {
         "accuracy_after_warmup": float(np.mean(eval_part[:, 1] == eval_part[:, 2])),
@@ -103,7 +106,7 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
         "rules_max": int(np.max(arr[:, 3])),
         "rules_final": int(arr[-1, 3]),
         "n_created": model.n_created, "n_pruned": model.n_pruned_,
-        "n_recreated": model.n_recreated,
+        "n_recreated": model.n_recreated if tracked else None,   # None: not tracked
         "n_recreated_early": n_early,          # None when the stream has no known segments
         "early_recreation_rate": (n_early / model.n_pruned_) if (n_early is not None and model.n_pruned_) else None,
         "n_class_blocks": model.n_class_blocks,
@@ -120,6 +123,7 @@ def run(stream, variant, seed, n, max_rules=1000, params=None, warmup=0, out_dir
                               "k", "n_min", "alpha", "theta", "G")
                              if hasattr(model, k)},
         "warmup_used_in_summary": warmup,
+        "track_recreation": tracked,
         "summary": summary,
         "recreation_pairs": [[int(a), int(b)] for a, b in pairs],
         "git_commit": git_commit(), "date": datetime.now().isoformat(timespec="seconds"),
@@ -143,9 +147,13 @@ def main():
     ap.add_argument("--param", action="append", help="hyperparameter, e.g. --param H=100")
     ap.add_argument("--out", default="results")
     ap.add_argument("--overwrite", action="store_true", help="replace existing results")
+    ap.add_argument("--no-track-recreation", action="store_true",
+                    help="runtime runs: switch off the recreation bookkeeping (same predictions; "
+                         "recreation metrics become None). Use a separate --out folder.")
     a = ap.parse_args()
 
-    path, s = run(a.stream, a.variant, a.seed, a.n, a.max_rules, parse_params(a.param), a.warmup, a.out, a.overwrite)
+    path, s = run(a.stream, a.variant, a.seed, a.n, a.max_rules, parse_params(a.param), a.warmup, a.out,
+                  a.overwrite, track_recreation=not a.no_track_recreation)
     print(f"{path}  acc={s['accuracy_after_warmup']:.4f}  rules_mean={s['rules_mean_after_warmup']:.1f}  "
           f"pruned={s['n_pruned']}  recreated={s['n_recreated']}  valid={s['valid']}  "
           f"{s['time_per_obs_ms']} ms/obs")

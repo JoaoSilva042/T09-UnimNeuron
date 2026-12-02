@@ -2,454 +2,182 @@
 
 **Data Stream Mining (M5) · Grupo 09** · Beatriz Partidário, João Silva, Ricardo Rafael
 
-> Pergunta de investigação: o pruning proativo baseado em atividade consegue remover regras obsoletas com pouca perda preditiva? E qual dos três sinais — inatividade fixa (S1), inatividade adaptativa (S2) ou utilização EMA (S3) — equilibra melhor compacidade e estabilidade preditiva sob concept drift?
-
-Protocolo congelado a **20/11/2026**. Qualquer alteração posterior fica registada na secção [Registo de alterações](#11-registo-de-alterações) (o quê, quando, porquê).
+Este README explica o projeto e como reproduzi-lo. As regras completas do protocolo estão no [PROTOCOL.md](PROTOCOL.md), que prevalece em caso de diferença; o histórico das decisões (o quê, quando, porquê e com que evidência) está no [DECISIONS_LOG.md](DECISIONS_LOG.md).
 
 ---
 
-> **Nota:** as decisões do protocolo estão no [PROTOCOL.md](PROTOCOL.md) (histórico em [DECISIONS_LOG.md](DECISIONS_LOG.md)), que prevalece sobre este README em caso de diferença (ex.: warm-up, seeds, grelhas).
+## 1. Visão geral
 
-## 1. Estado atual
+O UnimNeuron Safe é um sistema neuro-fuzzy evolutivo para classificação em data streams: cria regras à medida que chegam dados novos, mas quase nunca as remove (o merge não fundiu nenhuma regra nas nossas corridas). Depois de um concept drift, as regras do conceito antigo ficam no modelo e continuam a pesar nas previsões.
 
-| Componente | Estado |
-|---|---|
-| B0 — `ENF_UnimNeuron_Safe.py` do professor | intacto, não modificado; nas experiências usa-se `B0Counted` (o mesmo modelo + contadores) |
-| S1 — inatividade fixa (`S1Fixed`) | implementado e testado |
-| S2 — inatividade adaptativa (`S2Adaptive`) | implementado e testado |
-| S3 — utilização EMA (`S3EMA`) | implementado e testado |
-| Salvaguardas (última regra, cobertura de classe) | implementadas, iguais nas três variantes |
-| Contadores (`pruned_now`, `created_now`, `recreated_now`, `capacity_deletions`) | implementados e testados |
-| `run_experiment.py` | implementado e testado (CSV + `.json`) |
-| Streams | A–B–A, `slide` (em terços), ConceptDrift_Agrawal e Elec2 (sem `date`) em `t09/streams.py`; RandomRBFDrift excluído (PROTOCOL.md, secção 3) |
-| MVE (B0, S1, S2, S3 no A–B–A, 1 seed) | feito — ver [secção 8](#8-medições-já-feitas) |
-| Ficheiro de testes (`tests/test_pruning.py`) | por fazer (os testes abaixo foram feitos à mão) |
-| `metrics.py` | versão preliminar (M8); a análise oficial é `t09/analysis.py` |
-| `stats.py` | versão preliminar (M8); os testes oficiais estão em `t09/analysis.py` |
-| Grelhas de hiperparâmetros | propostas para A–B–A; falta diagnóstico em RBF e Agrawal |
-| Grelhas (`t09/grids.py`) | script pronto (PROTOCOL.md, secção 7); falta correr o B0 nas seeds de desenvolvimento. O antigo `diagnostics.py` está em `t09/obsolete/` |
+Neste projeto acrescentámos ao modelo três mecanismos de **pruning proativo** — remover regras que deixaram de ser usadas — e comparámo-los com o modelo original em três streams com tipos de drift diferentes, com um protocolo pré-registado (grelhas congeladas a 29/11/2026, antes de qualquer accuracy das variantes).
 
-Testes já feitos às variantes:
-- o modelo nunca fica sem regras;
-- S2 com `k = 0` produz exatamente a mesma trajetória que S1 com `H = H₀`;
-- a média online dos intervalos (S2) dá o valor correto num caso calculado à mão;
-- o estado EMA (S3) fica consistente quando regras são criadas, fundidas ou removidas;
-- S1 com `H` enorme dá exatamente o mesmo resultado que B0;
-- `B0Counted` dá exatamente as mesmas previsões e o mesmo nº de regras que o modelo original;
-- a salvaguarda de classe guarda a última regra de cada classe (teste com regras construídas à mão);
-- o contador `capacity_deletions` fica a 0 com `max_rules = 1000` e dispara quando o limite é baixo (20);
-- a regra recriada conta só perto de uma regra removida (em qualquer momento anterior, sem janela) e só uma vez por regra removida;
-- um hiperparâmetro com nome desconhecido dá erro (`TypeError`);
-- a soma das colunas `_now` do CSV é igual aos totais do `.json`;
-- o pruning só usa `x`: garantido pela estrutura (a monitorização é feita antes de o modelo ver `y_t`); falta o teste escrito.
+## 2. Pergunta de investigação e objetivos
 
----
+> Qual dos três sinais de pruning proativo — inatividade fixa (S1), inatividade adaptativa (S2) ou uso médio EMA (S3) — oferece o melhor compromisso entre compacidade do rule base e accuracy, face ao UnimNeuron Safe sem pruning (B0), em streams com tipos de drift diferentes?
 
-## 2. Esquema da experiência
+Objetivos:
+- implementar S1, S2 e S3 sem alterar o modelo base, para que a única diferença seja o pruning;
+- verificar se o pruning reduz o nº de regras sem perder mais de 1 p.p. de accuracy face ao B0 (não-inferioridade);
+- perceber em que tipo de drift cada sinal funciona melhor, incluindo um stream onde o pruning não deve ajudar (controlo negativo).
+
+## 3. Baseline e métodos propostos
+
+**B0 — baseline.** `EvolvingNeuroFuzzyUnimSafe` (`ENF_UnimNeuron_Safe.py`), código do professor, **sem alterações**. Nas experiências usa-se `B0Counted`: o mesmo modelo com contadores de regras criadas e de remoções por capacidade (previsões e nº de regras idênticos ao original, testado).
+
+**Variantes** (`t09/prunning.py`) — subclasses do B0 que só acrescentam monitorização e pruning. O uso das regras é medido sobre x_t antes de aprender y_t, por isso o pruning nunca usa a label.
+
+| Variante | Uma regra é removida quando… | Hiperparâmetros |
+|---|---|---|
+| S1 — inatividade fixa | está há mais de H observações sem uma ativação relevante | H |
+| S2 — inatividade adaptativa | está inativa há mais de max(H₀, k · Δ_r), com Δ_r o intervalo médio entre as suas ativações (só H₀ se tiver < 6 ativações) | k, H₀ |
+| S3 — uso EMA | o seu uso médio (EMA de a_r / Σa) cai abaixo de θ · média(EMA) e tem idade ≥ G | memória m (α = 1/m, G = m), θ |
+
+Ativação relevante (S1, S2): a_r ≥ 0,90 · a_max, a_max ≥ 0,30 e d_r ≤ 3σ_r — os limites que o Safe usa para atualizar consequentes.
+
+**Salvaguardas**, iguais nas três variantes: nunca remover a última regra, nem a última regra de cada classe dominante. `max_rules` = 1000 em todos os modelos; uma corrida com remoções por capacidade seria inválida (não aconteceu).
+
+## 4. Desenho experimental
+
+**Streams** (`t09/streams.py`):
+
+| Stream | Tipo de drift | N |
+|---|---|---|
+| A–B–A (nosso) | recorrente abrupto: P(x) e P(y\|x) mudam a n/3 e voltam a 2n/3 | 5 000 |
+| `slide` (nosso) | gradual: o conceito desliza de A para B no 2.º terço | 20 000 |
+| ConceptDrift_Agrawal | controlo negativo: só P(y\|x) muda (função 0 → 4 a n/2) | 20 000 |
+
+RandomRBFDrift e Elec2 foram **excluídos** pela regra de elegibilidade definida antes das corridas: o B0 não ficou ≥ 5 p.p. acima da classe maioritária (RBF: −0,9 a +1,1 p.p.; Elec2: +2,3 p.p.). Se o B0 não aprende, o pruning não pode mudar a accuracy.
+
+**Avaliação.** Prequential (test-then-train), ordem cronológica, warm-up de 200 observações, min-max para [0, 1]. Todos os modelos veem exatamente o mesmo stream (comparação emparelhada).
+
+**Pipeline:**
 
 ```
- 1. IMPLEMENTAR        B0 (original) + S1, S2, S3 como subclasses
-        │              (só mudam a monitorização e o pruning)
-        ▼
- 2. DIAGNOSTICAR       correr B0 nos streams de desenvolvimento e medir
-        │              intervalos entre ativações e ema/média → escalas
-        ▼
- 3. DEFINIR GRELHAS    valores de H, H₀, k, α, θ a partir dessas escalas
-        │              (6–9 combinações por variante)
-        ▼
- 4. CONSTRUIR STREAMS  A–B–A, RBF, Agrawal, Elec2 · horizonte · warm-up
-        │              ordem cronológica · seeds de tuning e de teste
-        ▼
- 5. TUNING             todas as combinações × seeds de desenvolvimento
-        │              → 1 configuração escolhida por variante e stream
-        ▼
- 6. AVALIAÇÃO          B0, S1*, S2*, S3* × seeds de avaliação (uma vez só)
-        │
-        ▼
- 7. ANÁLISE            métricas, curvas, recuperação após drift,
-                       testes estatísticos, interpretação
+1. Medidas do B0 → grelhas (9 configurações por variante e stream, só com informação do B0)
+2. Verificação estrutural das grelhas (sem accuracy)
+3. Tuning nas seeds de desenvolvimento (A–B–A e slide: 100–119; Agrawal: 100–109) — 1 400 corridas
+4. Escolha: a configuração mais compacta entre as não-inferiores ao B0
+5. Avaliação final nas seeds 1–10, usadas uma única vez — 120 corridas
+6. Análise estatística e verificações de robustez
 ```
 
-### Porquê esta ordem
+**Não-inferioridade.** d_i = accuracy(variante) − accuracy(B0) por seed; a variante é não-inferior se o limite inferior do IC 95 % da diferença média (LI) for ≥ −1 p.p.
 
-1. **Variantes primeiro, como subclasses de B0.** Herdam tudo do Safe (criação de regras, merge, consequentes, feature weights). Assim a única diferença entre B0 e S1–S3 é o pruning, que é o que a pergunta de investigação compara.
-2. **Diagnóstico antes das grelhas.** Os parâmetros têm unidades com significado (observações, fração da média). Escolhê-los sem medir leva a grelhas onde a variante nunca atua — aconteceu com H₀ = 100 no S2, que tornava o termo adaptativo inativo.
-3. **Grelhas fixadas antes de qualquer tuning,** com tamanho parecido entre variantes, para nenhuma ter mais oportunidades de "acertar".
-4. **Seeds de tuning separadas das de avaliação.** Os hiperparâmetros escolhem-se só com as seeds de desenvolvimento; as de avaliação usam-se uma única vez. Isto evita otimizar sobre os dados com que se reportam os resultados.
-5. **Comparação emparelhada.** Todas as variantes veem exatamente o mesmo stream (mesma seed, mesma ordem), por isso as diferenças vêm do método e não dos dados.
+**Melhor variante.** Entre as não-inferiores, a com menos regras em média. Uma variante com **churn** (mais de metade das regras removidas são recriadas no mesmo segmento do stream) não conta como compacta.
 
----
+**Testes estatísticos**, por stream: Friedman + Nemenyi; Wilcoxon de cada variante contra o B0 com correção de Holm (α = 0,05).
 
-## 3. Decisões tomadas
+## 5. Resultados principais
 
-### 3.1 Modelo e baseline
+Avaliação final, seeds 1–10 (média das 10 seeds; detalhe em [`results/analysis/report.md`](results/analysis/report.md)):
 
-| Decisão | Valor | Motivo |
-|---|---|---|
-| Baseline B0 | `EvolvingNeuroFuzzyUnimSafe` original, sem pruning proativo | ponto de comparação da proposta |
-| Ficheiro do professor | não é modificado | garante que B0 é o código fornecido |
-| Variantes | subclasses de B0 (S2 herda de S1) | isola o efeito do pruning; S2 com k = 0 ≡ S1 |
-| `max_rules` | **1000**, igual para todas as variantes | evita remoções por capacidade; na corrida de 20 000 obs. o B0 chegou a 139 regras |
-| Remoções por capacidade | uma corrida com `capacity_deletions > 0` é inválida | isola o pruning proativo |
-| Medição do uso | antes de aprender o label atual | o ponto atual não infla a ativação das regras; coerente com test-then-train |
-| Salvaguarda base | nunca remover a última regra | o modelo nunca fica vazio |
-| B0 nas experiências | `B0Counted` = `EvolvingNeuroFuzzyUnimSafe` sem alterações + contadores (`n_created`, `capacity_deletions`) | o contador de capacidade tem de existir também no B0; verificado que as previsões e o nº de regras são idênticos ao original |
-| Contagem sem mexer no original | `CountingMixin` reescreve `_create_rule` só para contar e chama o original; se o nº de regras não muda após uma criação, houve uma remoção por capacidade | o ficheiro do professor fica intacto |
+| Stream | Accuracy (%) B0 / S1 / S2 / S3 | Regras / B0 — S1 / S2 / S3 | Melhor variante |
+|---|---|---|---|
+| A–B–A | 69,1 / 74,6 / 74,8 / 70,4 | 0,48 / 0,45 / 0,48 | **S2** |
+| `slide` | 75,1 / 81,8 / 82,5 / 80,1 | 0,57 / 0,61 / 0,62 | **S1** |
+| Agrawal | 73,0 / 73,0 / 73,0 / 73,0 | 0,79 / 0,63 / 0,59 | nenhuma válida (todas com churn) |
 
-**Notas sobre o modelo fornecido** (registadas como pede o protocolo):
-- o merge (`_maybe_merge_last_rule`) nunca fundiu regras nas corridas feitas (0 merges em 20 000 obs. no A–B–A): na prática, as regras só são criadas, nunca fundidas;
-- alguns argumentos do construtor são aceites mas não usados: `lambda_sim`, `buffer_size_similarity` e outros que caem em `**kwargs`; o `random_state` cria um gerador que nunca é usado, por isso o modelo é determinístico;
-- o modelo só cria regras novas quando o ponto cai fora do intervalo de distâncias à média global (ou longe da regra mais próxima), e não quando uma zona fica sem cobertura — relevante para interpretar o pruning (ver secção 8).
+![Accuracy em janela nos três streams](results/figures/fig1_curves.png)
 
-### 3.2 Variantes
+- No A–B–A e no `slide`, S1 e S2 reduzem o rule base para cerca de metade e **aumentam** a accuracy em 5,5–7,4 p.p. face ao B0 (Wilcoxon com Holm, p ≤ 0,012); entre si não se distinguem (Nemenyi).
+- O S3 é não-inferior no `slide`, mas não no A–B–A (LI = −1,14 p.p.).
+- No Agrawal a accuracy é igual à do B0 e 90–96 % das regras removidas voltam a ser criadas: o pruning não traz compacidade real.
+- A melhor variante não muda com margem de 0,5 ou 2 p.p., com warm-up de 100 ou 400, nem deixando uma seed de fora. **Muda com N = 15 000 no A–B–A** (passa a ser o S3).
 
-**Sinal de atividade relevante (S1, S2):** a regra r está ativa na observação t se
-`a_r ≥ β·a_max`, `a_max ≥ 0,30` e `d_r ≤ 3σ_r` (as três condições ao mesmo tempo).
+Configurações escolhidas no tuning: [`results/chosen.json`](results/chosen.json). Notebooks: [`results.ipynb`](notebooks/results.ipynb) (tabelas), [`robustness.ipynb`](notebooks/robustness.ipynb) (verificações), [`figures.ipynb`](notebooks/figures.ipynb) (figuras em `results/figures/`).
 
-| Variante | Estado por regra | Remove quando |
-|---|---|---|
-| S1 | `inactive` (obs. desde a última ativação relevante ou desde a criação) | `inactive > H` |
-| S2 | `inactive`, `n_act`, `mean_gap` (média online dos intervalos) | `inactive > H_r`, com `H_r = H₀` se `n_act < n_min`, senão `max(H₀, k·mean_gap)` |
-| S3 | `ema`, `born_t` | `ema < θ·média(ema)` **e** `t − born_t ≥ G` |
+## 6. Discussão e limitações
 
-Detalhes de implementação:
-- S2: o intervalo é `inactive + 1`, lido antes de repor o contador; a média divide pelo número de intervalos (`n_act − 1`), não pelo número de ativações. `n_min = 6`.
-- S3: `u_r = a_r / Σa` (o mesmo peso que a previsão usa); `ema ← (1−α)·ema + α·u_r`. Uma regra nova começa com `ema = média(ema)` atual. O limite `θ·média(ema)` é calculado uma vez por inspeção, antes de remover.
-- S3 **não** usa as condições β / 0,30 / 3σ.
+**Porque é que o pruning melhora a accuracy.** Depois do drift, o B0 continua a dar peso a regras do conceito antigo: na fase B do A–B–A, ≈ 39 % do peso da previsão do B0 vem de regras do conceito A, contra ≈ 4 % no S1. Remover essas regras melhora a previsão no conceito novo. No regresso do conceito A o B0 recupera mais depressa, porque ainda tem as regras antigas.
 
-Parâmetros fixos (não entram na grelha):
+**A escolha entre sinais é frágil.** S1 e S2 têm resultados muito parecidos e a "melhor" decide-se por diferenças pequenas de compressão; com fases mais longas (N = 15 000) a ordem muda. A vantagem do pruning sobre o B0 é robusta; a escolha da melhor variante não.
 
-| Parâmetro | Valor |
-|---|---|
-| β | 0,90 |
-| `a_max` mínimo | 0,30 |
-| fator de distância | 3σ |
-| `n_min` (S2) | **6** — a média dos intervalos só é usada a partir de 6 ativações relevantes (5 intervalos); antes disso H_r = H₀. Valor fixo, não afinado |
-| N — intervalo de inspeção | **1** — o critério é verificado a cada observação, igual nas três variantes |
-| Salvaguarda de cobertura de classe | **sim**, igual nas três variantes (ver abaixo) |
+**O S3 é o sinal mais frágil.** No UnimNeuron, uma regra abandonada continua a ter ≈ 0,6 × o uso médio, por isso a separação entre regras vivas e abandonadas é estreita. No tuning do A–B–A, todas as configurações do S3 ficam abaixo das do S1/S2 em qualquer nível de compressão.
 
-**Implementação do pruning.** Cada variante só define quem é candidata (`_select_candidates`) e que regra vale mais a pena manter (`_keep_priority`: S1/S2 a mais recentemente ativa, S3 a de maior `ema`). O `_prune` é comum às três e aplica as salvaguardas, por isso estas são garantidamente iguais em S1, S2 e S3.
+**Quando só P(y|x) muda, o pruning não ajuda** (Agrawal): remove regras que o modelo volta logo a criar.
 
-**Salvaguarda de cobertura de classe.** A classe dominante de uma regra é a classe com mais peso nos seus `class_counts`. Uma regra nunca é removida se for a última regra cuja classe dominante é c — caso contrário o modelo deixaria de conseguir prever c até criar uma nova regra para essa classe. Um contador regista quantas vezes a salvaguarda bloqueou uma remoção; se ficar a 0, a salvaguarda não alterou os resultados e isso é reportado.
+**Limitações** (lista completa no PROTOCOL.md, secção 12):
+- sem dados reais: o Elec2 e o RBF foram excluídos porque o B0 não aprende neles;
+- o `slide` foi construído pelo grupo e tem 2 features;
+- com 10 seeds, a decisão de não-inferioridade a 1 p.p. tem pouca potência;
+- a métrica de recuperação após drift (voltar a 95 % da accuracy anterior) revelou-se pouco informativa; a reação ao drift é descrita pelas curvas;
+- as variantes calculam as ativações duas vezes por observação (≈ +47 % de custo por regra face ao B0);
+- a contagem de recriações guarda um histórico que cresce com as remoções; é só diagnóstico e não entra em nenhuma decisão. O tempo é medido com ela desligada (`--no-track-recreation`), e assim a memória das variantes é limitada (estado fixo por regra, nº de regras ≤ `max_rules`). O "tamanho do modelo" mede compacidade estrutural, não RAM;
+- a normalização min-max usa o stream inteiro (leakage leve, igual para todos); no Agrawal difere no máximo 0,0006 de usar os limites conhecidos do gerador;
+- não há testes automáticos. As verificações foram feitas à mão: `B0Counted` igual ao original; S2 com k = 0 igual a S1; S1 com H enorme igual a B0; o modelo nunca fica sem regras; salvaguarda de classe; contadores do CSV iguais aos do `.json`; erro com hiperparâmetros desconhecidos.
 
-### 3.3 Datasets
-
-| Stream | Papel | Configuração |
-|---|---|---|
-| A–B–A (nosso) | drift recorrente; testa remoção prematura e recriação | A: x ~ U[0; 0,6]², y = 1[x₀ > 0,3]; B: x ~ U[0,4; 1]², y = 1[x₁ > 0,7]; A regressa; mudanças a 1/3 e 2/3 |
-| RandomRBFDrift_synth | Drift contínuo em P(x) e P(y|x) | change_speed = 0.001, n_centroids = 50, n_drift_centroids = 50, seed_model = seed_sample = 100 na experiência preliminar |
-| ConceptDrift_Agrawal | controlo negativo: só P(y\|x) muda | funções [a preencher], posição e largura do drift [a preencher] |
-| Elec2_real | dados reais; teste de transferência | prefixo usado [a preencher] |
-
-
-O pruning por atividade só pode atuar quando P(x) muda; o Agrawal serve para mostrar o que acontece quando não muda.
-
-### 3.4 Protocolo de dados
-
-| Decisão | Valor |
-|---|---|
-| Ordem | cronológica, nunca baralhada; o mesmo stream para todas as variantes |
-| Avaliação | prequential (test-then-train): prever x_t, depois aprender (x_t, y_t) |
-| Warm-up | [a preencher] observações: o modelo aprende com elas, mas ficam fora das métricas |
-| Horizonte A–B–A | [a preencher] (referência: 5 000) |
-| Horizonte RBF | [a preencher] (referência: 20 000) |
-| Horizonte Agrawal | [a preencher] (referência: 20 000) |
-| Horizonte Elec2 | [a preencher] (referência: 10 000) |
-| Pré-processamento | min-max para [0, 1], igual ao baseline e igual para todas as variantes |
-| Limitação | o min/max global usa informação do futuro (leakage leve, igual em todas as variantes) |
-| Seeds de desenvolvimento (tuning) | [a preencher] — conjunto separado das de avaliação |
-| Seeds de avaliação (teste) | [a preencher] — usadas uma única vez |
-| Repetições | [a preencher] por variante em cada stream sintético, uma por seed de avaliação, emparelhadas → 4 variantes × R repetições × 3 streams = [a preencher] corridas |
-| Elec2 | 1 corrida por variante (ordem fixa e modelo determinístico); não usado para tuning |
-| Determinismo | o modelo Safe é determinístico (`random_state` não é usado); a variabilidade vem só do gerador do stream |
-
-### 3.5 Margem de degradação e critério de tuning
-
-**O que é 1 p.p.** "p.p." quer dizer *ponto percentual*: é a diferença **absoluta** entre duas accuracies escritas em percentagem. Se o B0 tem 76,5 % de accuracy, uma variante com perda ≤ 1 p.p. tem de ter **pelo menos 75,5 %**. Não é o mesmo que "1 %" relativo: 1 % de 76,5 % seria só 0,77 p.p. (limite de 75,7 %). Usamos a diferença absoluta porque é mais fácil de ler e não depende do nível de accuracy de cada stream.
-
-**Margem de degradação aceitável.** Uma variante "não degrada" se a sua accuracy prequential média ficar no máximo 1 p.p. abaixo da do B0 **no mesmo stream e com as mesmas seeds**. É a resposta prática à pergunta "o pruning custa demasiado?": abaixo de 1 p.p., a perda considera-se pequena face à redução de regras. Na avaliação final, esta margem é lida em conjunto com os testes estatísticos da [secção 7](#7-análise-estatística) — um teste pode dar diferença significativa mas menor do que 1 p.p. (real mas pequena), ou não significativa mas maior (pouca evidência).
-
-**Critério de tuning.** Para cada variante e cada stream, nas seeds de desenvolvimento:
-1. corre-se B0 e cada combinação da grelha;
-2. calcula-se, para cada combinação, a accuracy média e o número médio de regras sobre as seeds de desenvolvimento;
-3. ficam elegíveis as combinações com `accuracy ≥ accuracy(B0) − 1 p.p.`;
-4. entre as elegíveis, escolhe-se a com **menos regras em média** (maior compressão);
-5. se nenhuma for elegível: [a preencher — p.ex. escolher a de menor perda de accuracy e registar].
-
-Assim o tuning não escolhe simplesmente a configuração mais precisa nem a mais compacta, mas a mais compacta entre as que respeitam a margem.
-
-| Decisão | Valor |
-|---|---|
-| Margem | 1 p.p. de accuracy absoluta face a B0 |
-| Tamanho das grelhas | 6 a 9 combinações por variante |
-| Regra para os limites | ver [secção 5](#5-grelhas-de-hiperparâmetros) |
-
----
-
-## 4. Como correr
-
-O projeto usa **uv** para gerir o ambiente (`pyproject.toml` + `uv.lock`). Os comandos correm sempre através do `uv run` e **a partir da raiz do repositório**, com `python -m` (como módulo). Correr o ficheiro diretamente (`python t09/run_experiment.py` ou o botão ▶ do VS Code) dá `ModuleNotFoundError: No module named 't09'`, porque o Python passa a procurar imports dentro de `t09/`.
-
-```bash
-# instalar / sincronizar o ambiente (uma vez, ou quando o uv.lock mudar)
-uv sync
-
-# uma corrida: stream, variante, seed, nº de observações e hiperparâmetros
-uv run python -m t09.run_experiment --stream aba --variant S2 --seed 100 --n 5000 --warmup 50 --param H=30 --param k=5
-
-# MVE: as quatro variantes no A-B-A
-uv run python -m t09.run_experiment --stream aba --variant B0 --seed 100 --n 5000 --warmup 50
-uv run python -m t09.run_experiment --stream aba --variant S1 --seed 100 --n 5000 --warmup 50 --param H=100
-uv run python -m t09.run_experiment --stream aba --variant S2 --seed 100 --n 5000 --warmup 50 --param H=30 --param k=5
-uv run python -m t09.run_experiment --stream aba --variant S3 --seed 100 --n 5000 --warmup 50 --param alpha=0.01 --param theta=0.3
-
-# passo 1: B0 nas seeds de desenvolvimento e grelhas congeladas (PROTOCOL.md, secção 7)
-uv run python -m t09.grids run --streams aba slide agrawal elec2
-uv run python -m t09.grids build      # -> results/grids/grids.json
-
-# adicionar uma dependência (ex.: river para os streams)
-uv add river
-```
-
-Argumentos do `run_experiment`:
-
-| Argumento | Significado |
-|---|---|
-| `--stream`, `--variant`, `--seed`, `--n` | obrigatórios; variantes: `B0`, `S1`, `S2`, `S3` |
-| `--param nome=valor` | um por hiperparâmetro (repetível); os não indicados usam o valor por defeito |
-| `--max-rules` | por defeito 1000 |
-| `--warmup` | só para o resumo do `.json`; o CSV guarda todas as observações |
-| `--out` | pasta de resultados (por defeito `results`) |
-| `--overwrite` | permite substituir um resultado já existente (sem ele, o script recusa) |
-
-Estrutura de pastas:
+## 7. Estrutura do repositório
 
 ```
 UnimNeuron-EvolvingNF/
-├── ENF_UnimNeuron_Safe.py      # B0 — não mexer
+├── ENF_UnimNeuron_Safe.py      # B0 — código do professor, não alterado
+├── baseline_original/          # restante código e resultados originais do professor
 ├── t09/
-│   ├── __init__.py
-│   ├── prunning.py             # CountingMixin, B0Counted, S1Fixed, S2Adaptive, S3EMA
-│   ├── streams.py              # geradores de streams + registo STREAMS
+│   ├── prunning.py             # B0Counted, S1Fixed, S2Adaptive, S3EMA
+│   ├── streams.py              # geradores de streams (registo STREAMS)
 │   ├── run_experiment.py       # uma corrida prequential → CSV + .json
-│   ├── grids.py                # passo 1: escala s e grelhas (B0 sem pruning)
-│   ├── check_grids.py          # passo 2: verificação estrutural das grelhas
+│   ├── run_batch.py            # corridas em paralelo
+│   ├── pilot.py                # estudo piloto
+│   ├── screening/rbf_screen.py # triagem do RBF
+│   ├── grids.py                # passo 1: medidas do B0 e grelhas
+│   ├── check_grids.py          # passo 2: verificação estrutural
 │   ├── tune.py                 # passo 3: tuning
 │   ├── choose.py               # passo 4: escolha das configurações
-│   ├── evaluate.py             # passo 5: avaliação final (seeds 1–10)
+│   ├── evaluate.py             # passo 5: avaliação final
 │   ├── analysis.py             # passo 6: métricas, testes e relatório
-│   ├── pilot.py                # estudo piloto (feito)
-│   ├── screening/rbf_screen.py # triagem do RBF (feita; RBF excluído)
-│   ├── run_batch.py            # corridas em paralelo
-│   ├── obsolete/               # ficheiros antigos, só histórico (inclui diagnostics.py)
-│   ├── metrics.py              # análise preliminar do M8 (warm-up 50; substituída por analysis.py)
-│   └── stats.py                # testes preliminares do M8 (substituídos por analysis.py)
-├── results/<stream>/<variante>[_<params>]_seed<k>.csv   (+ .json)
-├── results/                    # Resultados das experiências
-├── notebooks/                  # results.ipynb, robustness.ipynb, figures.ipynb
-└── README.md                   # Documentação do projeto
+│   └── obsolete/               # ficheiros antigos, só histórico
+├── notebooks/                  # results, robustness, figures
+├── results/
+│   ├── grids/grids.json        # grelhas congeladas
+│   ├── check_grids/            # verificação estrutural
+│   ├── tuning/summary.csv      # resumo do tuning
+│   ├── chosen.json             # configurações escolhidas
+│   ├── analysis/               # report.md, summary.csv, stats.json
+│   └── figures/                # figuras (PNG e PDF)
+├── PROTOCOL.md                 # protocolo em vigor
+├── DECISIONS_LOG.md            # histórico das decisões
+└── pyproject.toml, uv.lock     # ambiente (uv)
 ```
 
-### Ficheiros
+## 8. Instalação e reprodução
 
-**`streams.py`** — cada stream é uma função `(n, seed) → (X, y, info)`, em ordem cronológica. `X` já pré-processado (min-max para [0, 1]), `y` com classes 0, 1, …, e `info` com pelo menos `n_features`, `n_classes` e `drift_points` (lista vazia se não houver). Para acrescentar um stream, escreve-se a função e regista-se no dicionário `STREAMS`; o runner não muda.
+Requer [uv](https://docs.astral.sh/uv/). Os comandos correm **a partir da raiz do repositório** e como módulo (`python -m`); correr os ficheiros diretamente dá `ModuleNotFoundError: No module named 't09'`.
 
-**`run_experiment.py`** — corre uma experiência test-then-train: para cada observação, prevê (`predict`) e só depois aprende (`partial_fit`). Os contadores do modelo são acumulados; as colunas `_now` são a diferença antes/depois de cada observação.
-- o nome do ficheiro inclui os hiperparâmetros (ex.: `S2_H30_k5_seed100`), para corridas de tuning diferentes não se sobreporem;
-- o `.json` guarda: stream e parâmetros do gerador, seed, n, variante, `max_rules`, os parâmetros passados (`params`) **e os efetivamente usados**, incluindo valores por defeito (`params_effective`), um resumo rápido, o commit do git, a data e as versões de Python e numpy;
-- `valid = false` se houve remoções por capacidade (corrida inválida para a comparação principal).
+```bash
+uv sync                                                      # instalar o ambiente
 
-**`prunning.py`** — as variantes (ver [secção 3.2](#32-variantes)).
+# uma corrida
+uv run python -m t09.run_experiment --stream aba --variant S2 --seed 1 --n 5000 --warmup 200 --param H=30 --param k=6
 
-**`grids.py`** — passo 1 do protocolo: corre o B0 nas seeds de desenvolvimento, mede s e Δ_med e grava as grelhas em `results/grids/grids.json` (PROTOCOL.md, secção 7).
-
-**`metrics.py`** (preliminar, M8; usa warm-up 50 por defeito — o protocolo final usa 200) — analisa os CSVs gerados pelo `run_experiment.py` e calcula métricas preditivas (accuracy, macro-F1), estruturais (número médio, máximo e final de regras, compression ratio, pruning e recriações) e computacionais (runtime e tempo por observação). Exclui o warm-up, verifica a validade das corridas e gera `summary_runs.csv` e gráficos de evolução das regras e accuracy em janela móvel.
-
-**`stats.py`** (preliminar, M8; junta os streams num só Friedman — o protocolo final faz um teste por stream) — realiza comparações estatísticas emparelhadas entre B0, S1, S2 e S3, utilizando os resultados de `summary_runs.csv`. Implementa Wilcoxon signed-rank, correção de Holm e Friedman para comparar accuracy e número médio de regras. Quando existem dados suficientes, guarda os resultados em `paired_tests.csv`.
-
-Formato de resultados (uma linha por observação):
-
-```csv
-t,y_true,y_pred,n_rules,pruned_now,created_now,recreated_now,capacity_deletions,time_s
+# pipeline completo
+uv run python -m t09.grids run --streams aba slide agrawal   # 1. medidas do B0
+uv run python -m t09.grids build                             #    -> results/grids/grids.json
+uv run python -m t09.check_grids --stream aba                # 2. verificação (repetir para slide e agrawal)
+uv run python -m t09.tune                                    # 3. tuning (--dry-run conta as corridas)
+uv run python -m t09.choose                                  # 4. -> results/chosen.json
+uv run python -m t09.evaluate                                # 5. -> results/eval/
+uv run python -m t09.evaluate --timing                       #    tempos sem contabilidade -> results/timing/
+uv run python -m t09.analysis                                # 6. -> results/analysis/
 ```
 
-`time_s` é o tempo do `predict` + `partial_fit` dessa observação.
+Os resultados por corrida (`results/eval/`, `results/timing/`, corridas do tuning, piloto) **não estão no git** por serem grandes; geram-se com os comandos acima. No git ficam os ficheiros que documentam o protocolo congelado e a análise. Depois do passo 6, os notebooks reproduzem as tabelas e as figuras.
 
----
+Para medir tempos sem a contabilidade de recriações (mesmas previsões; métricas de recriação ficam `None`): numa corrida, `--no-track-recreation --out results/timing`; para a avaliação toda, `t09.evaluate --timing`. Se `results/timing/` existir, o `t09.analysis` tira de lá o tempo por observação e confirma que as previsões são iguais às de `results/eval/`.
 
-## 5. Grelhas de hiperparâmetros
+Cada corrida grava um CSV (uma linha por observação: `t, y_true, y_pred, n_rules, pruned_now, created_now, recreated_now, capacity_deletions, time_s`) e um `.json` com a configuração, os parâmetros efetivos, o resumo, o commit do git e as versões.
 
-A regra final está no [PROTOCOL.md, secção 7](PROTOCOL.md): grelhas escritas à mão por stream e por variante, só com informação do B0, 9 configurações por variante; valores em `t09/grids.py`, verificação estrutural em `t09/check_grids.py`. A versão anterior desta secção (grelha relativa a s até 48·s, diagnóstico só no A–B–A) foi substituída.
-
-## 6. Métricas
-
-**Preditivas** (excluem o warm-up): accuracy prequential (principal), macro-F1 e accuracy em janela móvel de 500 observações, registada a cada 100 observações.
-
-**Estruturais:** número de regras (média, máximo, final, curva), compression ratio = regras médias da variante / regras médias de B0, eventos de pruning, regras recriadas.
-
-**Regra recriada:** regra nova cujo centro fica a menos de σ (distância de Chebyshev) de uma regra removida nas últimas W = [a preencher] observações. Implementação (no modelo, porque o CSV não guarda centros): usa-se o **σ da regra removida** ("a nova regra caiu na zona que a regra apagada cobria?"); cada regra removida só pode ser recriada **uma vez**; o `prune_log` guarda `(t, centro, σ)` de cada remoção. A confirmar com a Pessoa 3.
-
-**Problema com W = 500 no A–B–A:** as regras da zona A são removidas no início da fase B e o conceito A só regressa ≈ 1 600 observações depois, fora da janela — exatamente a recriação que o A–B–A devia medir não é contada (no MVE, 0–3 recriações na fase A2). Proposta: W relativo como as grelhas (ex.: W = 48 × s, ≈ 1 600 no A–B–A) ou W ≥ distância entre drifts. [a decidir]
-
-**Recursos:** tempo total, tempo por observação, tamanho aproximado do modelo (parâmetros por regra × nº de regras + estado de monitorização: S1 1 valor, S2 3 valores, S3 2 valores por regra).
-
-**Recuperação após drift** (A–B–A e Agrawal): accuracy antes do drift (janela anterior), queda (mínimo depois) e tempo de recuperação até a accuracy em janela voltar a [a preencher] % do valor anterior.
-
----
-
-## 7. Análise estatística
-
-- Cada par (stream, seed) é um bloco; todas as comparações são emparelhadas.
-- Friedman + Nemenyi entre B0, S1, S2 e S3, para accuracy e para número médio de regras.
-- Wilcoxon signed-rank de cada S contra B0, com correção de Holm, α = 0,05, lido em conjunto com a margem de 1 p.p. (ver [secção 3.5](#35-margem-de-degradação-e-critério-de-tuning)).
-- Tabela final por stream: média ± desvio padrão sobre as seeds de avaliação (Elec2: valor único).
-- Um teste não significativo não prova igualdade.
-
----
-
-## 8. Medições já feitas
-
-**B0, 20 000 obs., A–B–A do protocolo, seed 100 (escolhida só para esta medição, não faz parte das seeds da experiência)** (VM Linux no portátil, 4 núcleos):
-
-| Medida | Valor |
-|---|---|
-| Tempo total | 77 s (3,9 ms/obs.) |
-| Tempo por bloco de 5 000 | 8,7 / 18,7 / 23,7 / 26,3 s (cresce com o nº de regras) |
-| Regras máx. / média / final | 139 / 101 / 139 |
-| Regras criadas | 139 |
-| Merges | 0 — o merge nunca fundiu regras |
-| Remoções por capacidade | 0 |
-
-**MVE: B0, S1, S2 e S3 no A–B–A** (5 000 obs., seed 100, `max_rules` = 1000, resumo com warm-up 50 — valores iniciais, **sem tuning**):
-
-| Variante | Hiperparâmetros | Accuracy | Δ face a B0 | Regras médias | Removidas | Criadas | Recriadas (W = 500) | Bloqueios de classe | ms/obs. | Válida |
-|---|---|---|---|---|---|---|---|---|---|---|
-| B0 | — | **0,742** | — | 54,1 | 0 | 80 | 0 | — | 2,1 | sim |
-| S1 | H = 100 | 0,729 | −1,3 p.p. | 29,5 | 68 | 114 | 11 | 0 | 1,8 | sim |
-| S2 | H₀ = 30, k = 5 | 0,721 | −2,1 p.p. | 25,3 | 94 | 130 | 41 | 0 | 1,4 | sim |
-| S3 | α = 0,01, θ = 0,3, G = 200 | 0,666 | −7,6 p.p. | 41,6 | 27 | 80 | 0 | 0 | 2,4 | sim |
-
-(ms/obs. medidos no container de desenvolvimento; os valores no portátil são diferentes. O B0 teve a melhor accuracy também nas corridas feitas no portátil.)
-
-O que o MVE valida (critérios da proposta):
-1. B0 reproduz o modelo fornecido — sim (`B0Counted` idêntico ao original);
-2. S1, S2 e S3 correm no mesmo stream e removem regras sem deixar o modelo vazio — sim;
-3. o termo adaptativo do S2 atua (k·Δ > H₀ em parte das regras) — sim, com H₀ = 30 e k = 5 em ≈ 45 % das regras;
-4. o estado EMA do S3 fica consistente com criações, merges e remoções — sim.
-
-Primeiras observações (uma seed, sem tuning — **não são conclusões**):
-- o B0 teve a melhor accuracy; nenhuma variante ficou dentro da margem de 1 p.p. com estes valores iniciais. Com o tuning, o critério escolhe a configuração mais compacta **dentro** da margem — se nenhuma combinação da grelha a respeitar, aplica-se a regra da secção 3.5;
-- S1 e S2 reduzem as regras para cerca de metade com perdas de 1–2 p.p., e são mais rápidos por observação do que o B0;
-- S1 e S2 criam mais regras do que o B0 (114 e 130 contra 80): parte das regras removidas é substituída por novas — o fenómeno de recriação;
-- o S3 removeu 27 regras e não criou nenhuma a mais do que o B0: as zonas onde removeu regras ficam sem cobertura. Hipótese para a queda de 7,6 p.p.: o Safe só cria regras novas quando o ponto cai fora do intervalo de distâncias à média global, não quando uma zona fica descoberta;
-- o S3 é mais lento por observação apesar de ter menos regras, porque atualiza o `ema` de todas as regras em cada observação.
-
-Estimativa de custo: cada corrida de 20 000 obs. demora ≈ 77 s no pior caso (B0), por isso o tempo total ≈ nº de corridas × 77 s, dividido por até 4 se correrem em paralelo. O nº de corridas depende das seeds e repetições ainda por fixar. O Agrawal (9 features) vai ser mais lento — [a medir].
-
-### 8.2. Avaliação preliminar com `metrics.py` (M8 — substituída pelos resultados finais)
-
-> **Estes resultados são do relatório do M8 e não são os resultados finais.** Foram obtidos com uma só seed (100), sem tuning, warm-up de 50, Agrawal e RBF com 5 000 observações e hiperparâmetros que depois se verificou não funcionarem como pretendido: `prune_every = 50` (pruning só verificado de 50 em 50 observações); `H0 = 50` no S2, um nome que o modelo ignorava em silêncio (a corrida usou os valores por defeito; o código passou a rejeitar nomes desconhecidos); S3 com θ = 0,3, que não removeu nenhuma regra no Agrawal nem no RBF. Os resultados finais (secção 9) mostram o contrário no A–B–A: o S1 e o S2 *ganham* accuracy ao B0. As corridas estão em `results/preliminary_M8/` e o registo das decisões em `DECISIONS_LOG.md`.
-
-
-Foram avaliados os três modelos nos streams A–B–A, Agrawal e RandomRBFDrift, com 5.000 observações, seed 100 e warm-up de 50 observações. Os resultados são exploratórios, sem tuning sistemático.
-
-| Stream | Modelo | Accuracy | Regras médias | Redução |
-|---|---|---:|---:|---:|
-| A–B–A | B0 | 74,24% | 54,60 | — |
-| | S1 | 69,56% | 29,15 | 46,61% |
-| | S2 | 68,91% | 28,20 | 48,36% |
-| | S3 | 65,47% | 39,57 | 27,52% |
-| Agrawal | B0 | 69,70% | 51,31 | — |
-| | S1 | 69,68% | 34,94 | 31,91% |
-| | S2 | 69,78% | 27,65 | 46,11% |
-| | S3 | 69,70% | 51,31 | 0% |
-| RBF | B0 | 54,36% | 102,45 | — |
-| | S1 | 54,24% | 46,78 | 54,34% |
-| | S2 | 54,36% | 30,16 | 70,56% |
-| | S3 | 54,36% | 102,45 | 0% |
-
-Todas as corridas foram consideradas válidas, sem eliminações por capacidade.
-
-S2 apresentou a maior redução média de regras nos três streams. No Agrawal e no RBF, S1 e S2 mantiveram accuracy próxima de B0, apesar da redução estrutural. No A–B–A, o pruning provocou perdas preditivas mais acentuadas.
-
-S3 apenas efetuou pruning no A–B–A. Nos restantes streams, manteve o mesmo número de regras e desempenho preditivo de B0.
-
-Os resultados sugerem que a eficácia dos métodos depende das características do stream. São necessárias experiências com várias seeds e hiperparâmetros selecionados previamente para confirmar estas observações.
-
----
-
-## 9. Resultados
-
-Resultados finais (protocolo em `PROTOCOL.md`; seeds de avaliação 1–10). Detalhe completo em `notebooks/results.ipynb` e `results/analysis/report.md`; robustez em `notebooks/robustness.ipynb`; figuras em `notebooks/figures.ipynb` / `results/figures/`.
-
-### 9.1 Configurações escolhidas (tuning nas seeds de desenvolvimento)
-
-| Stream | S1 | S2 | S3 |
-|---|---|---|---|
-| A–B–A | H = 50 | k = 6, H₀ = 30 | memória 200, θ = p5 (nenhuma elegível) |
-| `slide` | H = 60 | k = 8, H₀ = 45 | memória 60, θ = p2 |
-| Agrawal | H = 25 | k = 6, H₀ = 10 | memória 30, θ = p5 (todas com churn) |
-
-### 9.2 Avaliação (seeds 1–10)
-
-| Stream | Modelo | Accuracy (%) | Regras / B0 | Melhor (8.2) |
-|---|---|---|---|---|
-| A–B–A | B0 / S1 / S2 / S3 | 69,1 / 74,6 / 74,8 / 70,4 | 1 / 0,48 / 0,45 / 0,48 | S2 |
-| `slide` | B0 / S1 / S2 / S3 | 75,1 / 81,8 / 82,5 / 80,1 | 1 / 0,57 / 0,61 / 0,62 | S1 |
-| Agrawal | B0 / S1 / S2 / S3 | 73,0 / 73,0 / 73,0 / 73,0 | 1 / 0,79 / 0,63 / 0,59 | nenhuma válida (churn) |
-
-RandomRBFDrift e Elec2 foram excluídos antes do tuning (o B0 não aprende neles).
-
-### 9.3 Recuperação após drift
-
-Descrita pelas curvas de accuracy em janela (`results/figures/fig1_curves.*`). A métrica de recuperação a 95 % definida no protocolo revelou-se pouco informativa (ver `DECISIONS_LOG.md`). Depois de cada drift, o B0 fica com accuracy baixa (≈ 57 % na fase B do A–B–A); as variantes com pruning recuperam. No regresso do conceito A, o B0 recupera mais depressa, porque ainda tem as regras antigas.
-
-### 9.4 Testes estatísticos
-
-Feitos em `t09/analysis.py`, por stream: Friedman + Nemenyi, Wilcoxon exato contra o B0 com Holm sobre as 3 comparações, e o limite inferior do IC 95 % para a não-inferioridade. No A–B–A e no `slide`, o S1 e o S2 ganham ao B0 em accuracy e em nº de regras (p Holm ≤ 0,012) e não se distinguem entre si (Nemenyi). Com N = 15 000 no A–B–A, a melhor variante pela regra 8.2 passa a ser o S3 (ver `DECISIONS_LOG.md`).
-
----
-
-## 10. Interpretação e conclusões
-
-Os resultados preliminares mostram que S2 apresenta a maior compactação estrutural nos três streams, mas a preservação da accuracy depende do tipo de concept drift.
-
-No A–B–A, todos os métodos de pruning tiveram perdas preditivas superiores à margem definida de 1 ponto percentual, especialmente após o regresso do conceito A. Isto sugere um possível problema de eliminação prematura de regras.
-
-No RBF e no Agrawal, S1 e S2 reduziram significativamente o número de regras sem perdas relevantes de accuracy. No entanto, o desempenho relativamente baixo no RBF exige uma análise adicional da qualidade preditiva. S3 não realizou pruning nestes dois streams.
-
-Estes resultados indicam que uma menor quantidade de regras não implica necessariamente pior desempenho, mas também que a eliminação de regras pode prejudicar conceitos recorrentes.
-
-As conclusões ainda são preliminares, uma vez que foi utilizada apenas uma seed de desenvolvimento e não houve tuning sistemático. Faltam a avaliação no Elec2, múltiplas seeds, análise estatística e medição quantitativa da recuperação após drift.
-
-Assim, S2 é atualmente o método mais promissor em termos de compactação, mas ainda não é possível determinar qual apresenta o melhor equilíbrio global entre complexidade e estabilidade preditiva.
-
----
-
-## 11. Registo de alterações
-
-| Data | Alteração | Motivo |
-|---|---|---|
-| 20/11/2026 | protocolo congelado | — |
-| 20/11/2026 | N = 1; n_min = 6; salvaguarda de cobertura de classe ativa (com contador); grelha comum em unidades relativas (múltiplos de s = p99 dos gaps) | decisões de grupo no congelamento |
-| 20/11/2026 | B0 nas experiências passa a ser `B0Counted` (mesmo modelo + contadores); salvaguarda de classe implementada no `_prune` comum; regra recriada calculada no modelo com o σ da regra removida | contadores exigidos pelo protocolo sem mexer no ficheiro do professor |
-| 20/11/2026 | valores por defeito do S3: θ = 0,3, G = 200 (centro da grelha) | alinhar com a grelha relativa |
-| 20/11/2026 | grelhas propostas a partir do diagnóstico no A–B–A: S1 H ∈ {50…1600}; S2 H₀ ∈ {20, 30, 50} × k ∈ {3, 5, 10}; S3 α ∈ {0,005; 0,01; 0,02} × θ ∈ {0,25; 0,3; 0,35}, G = 200 | as grelhas do plano inicial tinham valores fora da escala medida (H₀ = 100 desativava o termo adaptativo; θ = 0,5 removeria regras em uso) |
-| 27/11/2026 | Implementados `metrics.py` e `stats.py` para avaliação preditiva, estrutural e estatística | Automatizar a análise e comparação dos modelos B0, S1, S2 e S3 |
-| 27/11/2026 | Realizada avaliação preliminar de B0, S1, S2 e S3 nos streams A–B–A, RBF e Agrawal | Comparar o impacto do pruning na accuracy e na complexidade estrutural em diferentes cenários de drift |
-| 27/11/2026 | Identificadas limitações na análise estatística e recuperação após drift | Definir o trabalho pendente para a avaliação final |
-
----
-
-## 12. Divisão de trabalho
+## 9. Autores e contribuições
 
 | Pessoa | Responsável por |
 |---|---|
 | João Silva — Modelos | código das variantes e runner; grelhas |
-| Ricardo  — Dados e protocolo | streams e `PROTOCOL.md` |
-|  Beatriz — Avaliação | métricas, checkpoints e estatística |
+| Ricardo Rafael — Dados e protocolo | streams e `PROTOCOL.md` |
+| Beatriz Partidário — Avaliação | métricas, checkpoints e estatística |
 
-## Referências
+Baseline (UnimNeuron Safe): Dr. Paulo Vitor Campos Souza.
+
+## 10. Referências
 
 - P. Angelov e X. Zhou, "On line learning fuzzy rule-based system structure from data streams", FUZZ-IEEE, 2008.
 - J. Gama, I. Žliobaitė, A. Bifet, M. Pechenizkiy e A. Bouchachia, "A survey on concept drift adaptation", ACM Computing Surveys 46(4), 2014.

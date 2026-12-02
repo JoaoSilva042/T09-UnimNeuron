@@ -52,7 +52,7 @@ Justificações:
 | Avaliação | prequential (test-then-train): prever x_t, depois aprender (x_t, y_t) | cada observação é avaliada antes de ser usada para aprender (Gama et al., 2014) |
 | Ordem | cronológica, nunca baralhada; o mesmo stream (mesma seed) para todos os modelos | comparação emparelhada |
 | Warm-up | 200 observações, em todos os streams e modelos; o modelo aprende e poda normalmente durante o warm-up | a maior instabilidade inicial observada no piloto foi de 116 obs. (A–B–A); 200 cobre-a com margem e fica antes de qualquer drift |
-| Normalização | min-max para [0, 1] por feature, sobre as N observações carregadas; denominador 0 → 1 | igual ao baseline; usa informação futura (leakage leve, igual para todos) |
+| Normalização | min-max para [0, 1] por feature, sobre as N observações carregadas; denominador 0 → 1. A–B–A e `slide` já são gerados em [0, 1] e não são normalizados | igual ao baseline; usa informação futura (leakage leve, igual para todos). No Agrawal difere no máximo 0,0006 de normalizar com os limites conhecidos do gerador (DECISIONS_LOG, 02/12) |
 | Labels | inteiros 0..C−1 pela ordem de primeira aparição | igual ao baseline |
 | Features categóricas do Agrawal | `elevel`, `car`, `zipcode` tratadas como numéricas | o modelo só aceita numéricas; igual ao baseline |
 
@@ -163,8 +163,8 @@ Todas são calculadas depois do warm-up, salvo indicação em contrário.
 | Regras recriadas | regra nova cujo centro fica a menos de σ (Chebyshev, σ da removida) de uma regra removida em qualquer momento anterior; cada removida conta uma vez |
 | Recriação precoce | recriação em que a regra foi removida e recriada no mesmo segmento do stream (entre mudanças conhecidas: A–B–A, as 3 fases; `slide`, os 3 terços; Agrawal, antes e depois do drift). Taxa = recriações precoces / remoções. |
 | Recuperação após drift | accuracy em janela antes do drift, mínimo depois, e observações até voltar a 95 % do valor anterior (A–B–A e Agrawal: desde o drift; `slide`: desde o fim do drift, com referência ao 1.º terço) |
-| Tempo | total e por observação; corridas com a mesma carga para todos os modelos e ordem aleatorizada |
-| Tamanho do modelo | parâmetros por regra × nº de regras + estado de monitorização (S1: 1, S2: 3, S3: 2 valores por regra) |
+| Tempo | total e por observação; corridas com a mesma carga para todos os modelos e ordem aleatorizada. Medido com a contabilidade de recriações desligada (`--no-track-recreation`), que não altera nenhuma decisão do modelo; as restantes métricas vêm das corridas com contabilidade |
+| Tamanho do modelo | parâmetros por regra × nº de regras + estado de monitorização (S1: 2, S2: 4, S3: 2 valores por regra; inclui `born_t`). Mede compacidade estrutural, não RAM; não inclui a contabilidade de recriações |
 
 ## 10. Análise estatística
 
@@ -195,7 +195,7 @@ A conclusão principal só se mantém se a ordem das variantes não mudar; se mu
 3. O `slide` foi construído pelo grupo e tem 2 features: a conclusão sobre drift gradual limita-se a este gerador.
 4. No S3 a separação entre o uso de regras vivas e abandonadas é estreita (θ = 0,72 contra mediana 0,62 no A–B–A): pode remover regras vivas, e ≈ metade das abandonadas nunca desce abaixo de θ.
 5. No S2 o mesmo H₀ protege as regras novas e define o mínimo de todas: baixo dá recriação em massa, alto torna o S2 parecido com o S1.
-6. Normalização com o stream inteiro (leakage leve, igual para todos).
+6. Normalização com o stream inteiro (leakage leve, igual para todos; no Agrawal equivale na prática aos limites conhecidos do gerador).
 7. O pruning atua durante o warm-up (igual para todos).
 8. **Sem dados reais.** O Elec2 foi excluído porque o B0 não aprende nele (+2,3 p.p. sobre a classe maioritária); a conclusão vale só para os geradores sintéticos. O pruning foi implementado sobre o UnimNeuron Safe, que não aprende em streams de dimensão mais alta (Elec2, RBF); a variante PA aprende no Elec2, mas mudar de baseline está fora do âmbito.
 9. O RandomRBFDrift foi excluído porque o B0 não aprende nele: o drift contínuo "clássico" não está coberto.

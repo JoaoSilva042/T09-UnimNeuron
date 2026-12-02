@@ -25,13 +25,17 @@ import statistics
 from pathlib import Path
 
 EVAL = Path("results/eval")
+# runtime runs without the recreation bookkeeping (t09.evaluate --timing); if present,
+# time per observation comes from here (same predictions, checked below)
+TIMING = Path("results/timing")
 GRIDS = Path("results/grids/grids.json")
 CHOSEN = Path("results/chosen.json")
 OUT = Path("results/analysis")
 MODELS = ["B0", "S1", "S2", "S3"]
 T975 = {9: 2.2622, 19: 2.0930}
 WIN = 500
-MONITOR_STATE = {"B0": 0, "S1": 1, "S2": 3, "S3": 2}
+# per-rule monitoring state: S1 inactive, born_t; S2 + n_act, mean_gap; S3 ema, born_t
+MONITOR_STATE = {"B0": 0, "S1": 2, "S2": 4, "S3": 2}
 
 
 # ------------------------------------------------------------------ loading
@@ -43,10 +47,10 @@ def load_run(csv_path):
     return rows
 
 
-def run_files(stream):
+def run_files(stream, root=EVAL):
     """{model: {seed: (json, csv_path)}}"""
     out = {}
-    for j in (EVAL / stream).glob("*.json"):
+    for j in (root / stream).glob("*.json"):
         d = json.loads(j.read_text())
         out.setdefault(d["variant"], {})[d["seed"]] = (d, j.with_suffix(".csv"))
     return out
@@ -210,6 +214,18 @@ def main():
         info = files["B0"][seeds[0]][0]["stream_info"]
         M = {m: {s: run_metrics(files[m][s][0], load_run(files[m][s][1]), warmup, info)
                  for s in seeds} for m in MODELS}
+        timing = run_files(stream, TIMING)
+        if timing:
+            for m in MODELS:
+                for s in seeds:
+                    if s not in timing.get(m, {}):
+                        raise SystemExit(f"{TIMING}/{stream}: missing {m} seed {s}")
+                    t_rows = load_run(timing[m][s][1])
+                    e_rows = load_run(files[m][s][1])
+                    if [r[:3] for r in t_rows] != [r[:3] for r in e_rows]:
+                        raise SystemExit(f"{stream} {m} seed {s}: timing run differs from eval run")
+                    M[m][s]["time_ms_per_obs"] = 1000 * sum(r[3] for r in t_rows) / len(t_rows)
+            print(f"{stream}: time per observation from {TIMING} (predictions identical)")
         st = {"per_model": {}, "vs_B0": {}, "robustness": {}}
         b0_rules = statistics.mean(M["B0"][s]["rules_mean"] for s in seeds)
         for m in MODELS:
