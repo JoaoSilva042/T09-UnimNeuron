@@ -8,7 +8,10 @@ Reads results/eval (seeds 1-10) and computes, per stream:
     with Holm over the 3 comparisons of each metric;
   - recovery after known drifts (window accuracy, 500 obs);
   - the "best" variant (PROTOCOL.md 8.2) and the robustness checks that need no new
-    runs (margin 0.5 / 2 p.p., warm-up 100 / 400).
+    runs (margin 0.5 / 2 p.p., warm-up 100 / 400);
+  - post-results check (DECISIONS_LOG.md, 03/12): B0 against classifiers that ignore x
+    (global majority class and majority of the last W labels) and the agreement of
+    each variant's predictions with B0's.
 Pure Python (no numpy/scipy) so it runs anywhere.
 
 Usage (repository root):
@@ -36,6 +39,8 @@ T975 = {9: 2.2622, 19: 2.0930}
 WIN = 500
 # per-rule monitoring state: S1 inactive, born_t; S2 + n_act, mean_gap; S3 ema, born_t
 MONITOR_STATE = {"B0": 0, "S1": 2, "S2": 4, "S3": 2}
+# post-results check: windows (in labels) of the "recent majority" reference
+RECENT_WINDOWS = (100, 500)
 
 
 # ------------------------------------------------------------------ loading
@@ -112,7 +117,38 @@ def run_metrics(d, rows, warmup, stream_info):
             rec.append(recovery(correct_all, p, p, n))
     m["recovery"] = rec
     m["correct"] = correct_all
+    m["y"] = [y for y, _, _, _ in rows]
+    m["pred"] = [p for _, p, _, _ in rows]
     return m
+
+
+# ------------------------------------------------------------------ references without x
+def global_majority_acc(y, warmup):
+    """accuracy (%) of always predicting the most frequent class of the evaluated part
+    (the reference of the eligibility rule, PROTOCOL.md 3). Uses hindsight."""
+    ev = y[warmup:]
+    return 100 * max(ev.count(c) for c in set(ev)) / len(ev)
+
+
+def recent_majority_acc(y, warmup, w):
+    """accuracy (%) of a prequential classifier that ignores x: it predicts the most
+    frequent class among the last w labels (ties -> smallest class), then sees y_t."""
+    counts = {}
+    hits = 0
+    for t, yt in enumerate(y):
+        if t >= warmup:
+            pred = max(sorted(counts), key=counts.get)
+            hits += pred == yt
+        counts[yt] = counts.get(yt, 0) + 1
+        if t >= w:
+            counts[y[t - w]] -= 1
+    return 100 * hits / (len(y) - warmup)
+
+
+def agreement(pred_a, pred_b, warmup):
+    """% of evaluated observations where two models predict the same class."""
+    a, b = pred_a[warmup:], pred_b[warmup:]
+    return 100 * sum(x == z for x, z in zip(a, b)) / len(a)
 
 
 # ------------------------------------------------------------------ statistics
@@ -283,6 +319,19 @@ def main():
             acc_w = lambda m, s, w=w: 100 * statistics.mean(M[m][s]["correct"][w:])
             st["robustness"][f"warmup_{w}"] = dict(zip(("variant", "reason"),
                                                        best_variant(rows_for(acc_w), -1.0)))
+        # post-results check: does B0 beat classifiers that ignore x?
+        refs = {"global": [global_majority_acc(M["B0"][s]["y"], warmup) for s in seeds]}
+        for w in RECENT_WINDOWS:
+            refs[f"recent_{w}"] = [recent_majority_acc(M["B0"][s]["y"], warmup, w) for s in seeds]
+        st["without_x"] = {"B0_acc": statistics.mean(M["B0"][s]["acc"] for s in seeds), "references": {}}
+        for name, accs in refs.items():
+            gain = [M["B0"][s]["acc"] - a for s, a in zip(seeds, accs)]
+            st["without_x"]["references"][name] = {
+                "acc": statistics.mean(accs), "B0_gain_mean": statistics.mean(gain),
+                "B0_gain_sd": statistics.stdev(gain), "B0_gain_min": min(gain)}
+        st["without_x"]["agreement_with_B0"] = {
+            v: statistics.mean(agreement(M[v][s]["pred"], M["B0"][s]["pred"], warmup) for s in seeds)
+            for v in MODELS[1:]}
         stats[stream] = st
         # report
         report.append(f"\n## {stream}\n")
@@ -315,6 +364,18 @@ def main():
                                  f"(≈ {rc['t_min_mean']:.0f} obs depois), recuperou em "
                                  f"{rc['recovered']}/10 seeds, mediana {rc['recovery_obs_median']} obs")
         report.append("\nRecuperação (janela de 500, 95 % do valor antes do drift):\n- " + "\n- ".join(rec_lines))
+        wx = st["without_x"]
+        names = {"global": "classe maioritária global (regra de elegibilidade)",
+                 **{f"recent_{w}": f"classe maioritária das últimas {w} labels" for w in RECENT_WINDOWS}}
+        report.append("\n**Verificação depois dos resultados (03/12): o B0 ganha a classificadores que "
+                      "não usam x?**\n")
+        report.append("| Referência (não usa x) | Accuracy (%) | B0 − referência (p.p.) | Mínimo nas seeds |")
+        report.append("|---|---|---|---|")
+        for name, r in wx["references"].items():
+            report.append(f"| {names[name]} | {r['acc']:.2f} | {r['B0_gain_mean']:+.2f} ± {r['B0_gain_sd']:.2f} | "
+                          f"{r['B0_gain_min']:+.2f} |")
+        report.append("\nPrevisões iguais às do B0 (% das observações depois do warm-up): " +
+                      "; ".join(f"{v} {a:.2f} %" for v, a in wx["agreement_with_B0"].items()))
     with (OUT / "summary.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(summary[0]))
         w.writeheader()

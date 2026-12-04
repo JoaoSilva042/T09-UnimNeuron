@@ -41,6 +41,8 @@ Histórico de todas as decisões do protocolo, por ordem de data: o que se decid
 | 02/12 | Flag `track_recreation`: o tempo é medido com a contabilidade de recriações desligada | o histórico de recriações cresce com as remoções e é pesquisado dentro do `partial_fit` |
 | 02/12 | Tempos da avaliação final repetidos sem contabilidade (`evaluate --timing`); `MONITOR_STATE` corrigido (S1: 2, S2: 4) | tempo justo face ao B0; o `born_t` não era contado. Resultado: razão variante/B0 praticamente igual, conclusões sobre o tempo mantêm-se |
 | 02/12 | Normalização min-max mantida; Agrawal verificado contra os limites do gerador | diferença máxima de 0,0006 em [0, 1]: não justifica repetir corridas |
+| 03/12 | **Agrawal reinterpretado**: o B0 não usa x; a comparação de accuracy não distingue métodos e o stream não serve de controlo negativo. Regra de elegibilidade mantida (pré-registada); referência "classe maioritária recente" acrescentada à análise | B0 73,0 % = classe maioritária das últimas 100 labels 73,0 %; variantes com previsões iguais às do B0 em 99,9 % das observações |
+| 03/12 | **Agrawal excluído da comparação no artigo** (decisão do grupo, depois dos resultados); resultados mantidos no repositório | o stream não distingue métodos; o critério de exclusão usa só o B0, como no RBF e no Elec2 |
 
 ---
 
@@ -147,6 +149,26 @@ Avaliação (`t09/evaluate.py`, seeds 1–10, 120 corridas) e análise (`t09/ana
 **Notas sobre métricas, descobertas depois dos resultados:**
 - *Recuperação a 95 %* (secção 9 do protocolo): pouco informativa. No A–B–A a referência é a accuracy no conceito A, e o conceito B pode ser intrinsecamente mais difícil. No Agrawal o drift é gradual (1 000 obs. centradas no ponto de drift), e a referência já está a meio da transição. Reporta-se como definida, com esta limitação; a reação ao drift é descrita pelas curvas de accuracy em janela.
 - *Tempo por observação*: depende quase só do nº de regras (correlação 0,97–1,00 nas variantes), mas cada regra custa ≈ 0,084 ms nas variantes contra ≈ 0,054 no B0 (+55 %). As variantes calculam as ativações duas vezes por observação (no `predict` e na monitorização) e atualizam o estado por regra. No Agrawal, onde o S1 só reduz para 0,79 das regras, o S1 fica mais lento do que o B0. Reutilizar as ativações do `predict` reduziria o custo sem mudar nenhuma decisão do modelo: fica como limitação da implementação e trabalho futuro.
+
+### Agrawal: o B0 não usa x (03/12; depois dos resultados)
+
+**Como se descobriu.** Ao rever a exclusão do RBF e do Elec2, perguntou-se porque é que no Agrawal as quatro accuracies são iguais (73,0 %). Os CSVs da avaliação final mostram que o B0 prevê quase sempre a mesma classe em cada metade do stream (seed 1: classe 0 em 9 702 de 9 800 observações antes do drift; classe 1 em todas as 10 000 depois) e que as variantes dão as mesmas previsões que o B0 em 99,92–99,96 % das observações, apesar de terem 59–79 % das regras.
+
+**Verificação** (`t09/analysis.py`, `recent_majority_acc`; seeds 1–10, depois do warm-up). Referências que não usam x:
+
+| Stream | B0 | Classe maioritária global (regra de elegibilidade) | Classe maioritária das últimas 100 labels | B0 − últimas 100 (p.p.) |
+|---|---|---|---|---|
+| A–B–A | 69,1 % | 50,6 % | 49,7 % | +19,45 ± 2,32 |
+| `slide` | 75,1 % | 50,2 % | 49,7 % | +25,42 ± 3,01 |
+| Agrawal | 73,0 % | 56,6 % | 73,0 % | +0,01 ± 0,03 |
+
+Com uma janela de 500 labels a conclusão é a mesma (Agrawal: +0,11 ± 0,04 p.p.).
+
+**Interpretação.** No Agrawal a classe maioritária troca no drift (≈ 65 % de classe 0 antes, ≈ 80 % de classe 1 depois). A classe maioritária do stream inteiro só acerta ≈ 57 %, e um classificador que acompanhe a troca chega a 73 % sem olhar para x. O B0 passou a regra de elegibilidade (+16 p.p.) por isso, não por aprender com as features: tem o mesmo problema do RBF e do Elec2. Explicação provável, não medida diretamente: cada ponto atualiza os histogramas de muitas regras, com esquecimento 0,99, e todos os histogramas seguem a proporção recente das classes (secção "Streams", hipótese comum).
+
+**Decisão.** A regra de elegibilidade foi pré-registada e **não é alterada a posteriori**, nem o Agrawal é retirado: os resultados ficam reportados como estavam (accuracy, compressão, churn e "nenhuma válida"). Muda a interpretação: a igualdade de accuracy não mostra que o pruning é inofensivo, porque nenhum modelo usa x, e o Agrawal não funciona como controlo negativo. Mantém-se a conclusão estrutural (com P(x) estável, 90–96 % das regras removidas são recriadas). A–B–A e `slide` não são afetados. Registado no PROTOCOL.md (secção 3, secção 10 e limitação 10) e no README.
+
+**Atualização (03/12, decisão do grupo).** O Agrawal é **excluído da comparação apresentada no artigo**. O artigo declara que a exclusão foi feita depois dos resultados e porquê: passou o critério pré-registado só porque a referência (classe maioritária do stream inteiro) é fraca quando a proporção das classes muda no drift. A exclusão usa o mesmo princípio do RBF e do Elec2 (o B0 não aprende com x) e só informação do B0, por isso não pode favorecer nenhuma variante. Os resultados do Agrawal (corridas, `results/analysis/`, notebooks) **ficam no repositório**, por transparência. Nenhuma corrida foi repetida e nenhum outro número de `results/analysis/` mudou (verificado: `summary.csv` e o resto de `stats.json` idênticos).
 
 ### Recriação precoce e churn (29/11)
 

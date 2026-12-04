@@ -43,6 +43,7 @@ Justificações:
     - **Elec2** (completo, sem `date`): B0 59,9 % contra 57,6 % da classe maioritária (+2,3 p.p.). Coincide com o benchmark do professor (Safe 59,1 % nas primeiras 10 000 obs., com `date`; a variante UnimNeuron PA chega a 79,7 %).
     - Hipótese comum: com muitas features, a contribuição h_j = w_j·a_j + (1 − w_j)·0,5 das features fracas fica perto de 0,5 e a ativação de regras próximas e afastadas torna-se parecida; a previsão (média dos histogramas de classes pesada pela ativação) aproxima-se da proporção global das classes.
 - Elegibilidade confirmada no passo 1 (todas as seeds de desenvolvimento): A–B–A 69,1 % contra 50,6 %; `slide` 72,7 % contra 50,3 %; Agrawal 72,8 % contra ≈ 56 %.
+- **Verificação depois dos resultados (03/12): a referência da elegibilidade é fraca quando a proporção das classes muda com o drift.** No Agrawal a classe maioritária troca no drift (≈ 65 % de classe 0 com a função 0; ≈ 80 % de classe 1 com a função 4), por isso a classe maioritária do stream inteiro só acerta ≈ 57 %. Nas seeds de avaliação, o B0 tem a mesma accuracy que um classificador que não usa x e prevê a classe mais frequente nas últimas 100 labels (73,0 % contra 73,0 %; diferença +0,01 ± 0,03 p.p.), prevê a mesma classe em ≥ 98,5 % das observações de cada metade (todas as seeds), e as variantes dão as mesmas previsões do que o B0 em 99,92–99,96 % das observações. Ou seja, no Agrawal o B0 também não aprende com x: passou a regra por acompanhar a proporção recente das classes. No A–B–A e no `slide` o B0 fica +19,5 e +25,4 p.p. acima desta referência. A regra pré-registada não é reescrita a posteriori; o Agrawal **foi excluído da comparação no artigo** (decisão do grupo, 03/12, depois dos resultados, declarada como tal), porque a sua comparação de accuracy não distingue métodos (como no RBF) e não serve de controlo negativo (limitação 10). Os seus resultados ficam no repositório, por transparência. Cálculo em `t09/analysis.py` (`recent_majority_acc`, secção "Verificação depois dos resultados" de `results/analysis/report.md`). Num estudo futuro, a referência da elegibilidade deve ser a classe maioritária recente (janela de 100 labels), além da global.
 - Versão da River: 0.27.0.
 
 ## 4. Avaliação e pré-processamento
@@ -175,7 +176,7 @@ Só nos streams sintéticos, **cada stream em separado**, com cada seed de avali
 
 O LI responde a "quanto se perde, no máximo?" (não-inferioridade); o Wilcoxon responde a "há diferença?". Usam-se os dois. Um teste não significativo não prova igualdade: reporta-se a menor diferença detetável.
 
-**Agrawal:** antes de interpretar a compressão, verifica-se a recriação.
+**Agrawal:** antes de interpretar a compressão, verifica-se a recriação. Desde 03/12 (depois dos resultados), antes de interpretar a accuracy verifica-se também se o B0 ganha à classe maioritária recente (secção 3): não ganha, por isso a igualdade de accuracy não é evidência sobre o pruning.
 
 ## 11. Robustez
 
@@ -199,6 +200,7 @@ A conclusão principal só se mantém se a ordem das variantes não mudar; se mu
 7. O pruning atua durante o warm-up (igual para todos).
 8. **Sem dados reais.** O Elec2 foi excluído porque o B0 não aprende nele (+2,3 p.p. sobre a classe maioritária); a conclusão vale só para os geradores sintéticos. O pruning foi implementado sobre o UnimNeuron Safe, que não aprende em streams de dimensão mais alta (Elec2, RBF); a variante PA aprende no Elec2, mas mudar de baseline está fora do âmbito.
 9. O RandomRBFDrift foi excluído porque o B0 não aprende nele: o drift contínuo "clássico" não está coberto.
+10. **O Agrawal não funciona como controlo negativo** (descoberto depois dos resultados, 03/12; excluído da comparação no artigo, resultados mantidos no repositório). A regra de elegibilidade compara o B0 com a classe maioritária do stream inteiro; no Agrawal a proporção das classes troca no drift e o B0 passou a regra sem usar x (mesma accuracy que a classe maioritária das últimas 100 labels). A igualdade de accuracy entre modelos vem de nenhum deles usar x, não de o pruning ser inofensivo. Fica por testar o caso "só P(y|x) muda" num stream em que o B0 aprenda. A conclusão estrutural mantém-se: com P(x) estável, 90–96 % das regras removidas são recriadas.
 
 ## 13. Pipeline
 

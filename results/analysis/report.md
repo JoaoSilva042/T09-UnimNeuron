@@ -32,6 +32,16 @@ Recuperação (janela de 500, 95 % do valor antes do drift):
 - S3 drift 1: mínimo 55.5 % (≈ 2470 obs depois), recuperou em 3/10 seeds, mediana 3000 obs
 - S3 drift 2: mínimo 55.6 % (≈ 770 obs depois), recuperou em 7/10 seeds, mediana 1000 obs
 
+**Verificação depois dos resultados (03/12): o B0 ganha a classificadores que não usam x?**
+
+| Referência (não usa x) | Accuracy (%) | B0 − referência (p.p.) | Mínimo nas seeds |
+|---|---|---|---|
+| classe maioritária global (regra de elegibilidade) | 50.57 | +18.56 ± 2.34 | +15.38 |
+| classe maioritária das últimas 100 labels | 49.67 | +19.45 ± 2.32 | +16.38 |
+| classe maioritária das últimas 500 labels | 50.00 | +19.13 ± 2.55 | +15.85 |
+
+Previsões iguais às do B0 (% das observações depois do warm-up): S1 74.50 %; S2 75.83 %; S3 76.59 %
+
 ## slide
 
 | Modelo | Accuracy (%) | Macro-F1 (%) | Regras | Compressão | Removidas | Recriadas (precoces) | Taxa precoce | ms/obs |
@@ -59,6 +69,16 @@ Recuperação (janela de 500, 95 % do valor antes do drift):
 - S2 drift 1: mínimo 64.9 % (≈ 3680 obs depois), recuperou em 6/10 seeds, mediana 5600.0 obs
 - S3 drift 1: mínimo 65.7 % (≈ 3110 obs depois), recuperou em 9/10 seeds, mediana 4100 obs
 
+**Verificação depois dos resultados (03/12): o B0 ganha a classificadores que não usam x?**
+
+| Referência (não usa x) | Accuracy (%) | B0 − referência (p.p.) | Mínimo nas seeds |
+|---|---|---|---|
+| classe maioritária global (regra de elegibilidade) | 50.19 | +24.91 ± 3.05 | +19.78 |
+| classe maioritária das últimas 100 labels | 49.67 | +25.42 ± 3.01 | +20.24 |
+| classe maioritária das últimas 500 labels | 49.77 | +25.33 ± 3.11 | +20.51 |
+
+Previsões iguais às do B0 (% das observações depois do warm-up): S1 74.72 %; S2 74.96 %; S3 79.46 %
+
 ## agrawal
 
 | Modelo | Accuracy (%) | Macro-F1 (%) | Regras | Compressão | Removidas | Recriadas (precoces) | Taxa precoce | ms/obs |
@@ -85,3 +105,13 @@ Recuperação (janela de 500, 95 % do valor antes do drift):
 - S1 drift 1: mínimo 53.7 % (≈ 110 obs depois), recuperou em 10/10 seeds, mediana 100.0 obs
 - S2 drift 1: mínimo 53.6 % (≈ 110 obs depois), recuperou em 10/10 seeds, mediana 100.0 obs
 - S3 drift 1: mínimo 53.6 % (≈ 110 obs depois), recuperou em 10/10 seeds, mediana 100.0 obs
+
+**Verificação depois dos resultados (03/12): o B0 ganha a classificadores que não usam x?**
+
+| Referência (não usa x) | Accuracy (%) | B0 − referência (p.p.) | Mínimo nas seeds |
+|---|---|---|---|
+| classe maioritária global (regra de elegibilidade) | 56.65 | +16.34 ± 0.52 | +15.39 |
+| classe maioritária das últimas 100 labels | 72.99 | +0.01 ± 0.03 | -0.04 |
+| classe maioritária das últimas 500 labels | 72.88 | +0.11 ± 0.04 | +0.04 |
+
+Previsões iguais às do B0 (% das observações depois do warm-up): S1 99.96 %; S2 99.95 %; S3 99.92 %

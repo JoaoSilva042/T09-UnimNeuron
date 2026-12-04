@@ -47,7 +47,7 @@ Ativação relevante (S1, S2): a_r ≥ 0,90 · a_max, a_max ≥ 0,30 e d_r ≤ 3
 | `slide` (nosso) | gradual: o conceito desliza de A para B no 2.º terço | 20 000 |
 | ConceptDrift_Agrawal | controlo negativo: só P(y\|x) muda (função 0 → 4 a n/2) | 20 000 |
 
-RandomRBFDrift e Elec2 foram **excluídos** pela regra de elegibilidade definida antes das corridas: o B0 não ficou ≥ 5 p.p. acima da classe maioritária (RBF: −0,9 a +1,1 p.p.; Elec2: +2,3 p.p.). Se o B0 não aprende, o pruning não pode mudar a accuracy.
+RandomRBFDrift e Elec2 foram **excluídos** pela regra de elegibilidade definida antes das corridas: o B0 não ficou ≥ 5 p.p. acima da classe maioritária (RBF: −0,9 a +1,1 p.p.; Elec2: +2,3 p.p.). Se o B0 não aprende, o pruning não pode mudar a accuracy. O Agrawal passou essa regra, mas foi **excluído do artigo depois dos resultados**, porque o B0 também não aprende com x nele (secção 6); os seus resultados ficam no repositório.
 
 **Avaliação.** Prequential (test-then-train), ordem cronológica, warm-up de 200 observações, min-max para [0, 1]. Todos os modelos veem exatamente o mesmo stream (comparação emparelhada).
 
@@ -76,13 +76,15 @@ Avaliação final, seeds 1–10 (média das 10 seeds; detalhe em [`results/analy
 |---|---|---|---|
 | A–B–A | 69,1 / 74,6 / 74,8 / 70,4 | 0,48 / 0,45 / 0,48 | **S2** |
 | `slide` | 75,1 / 81,8 / 82,5 / 80,1 | 0,57 / 0,61 / 0,62 | **S1** |
-| Agrawal | 73,0 / 73,0 / 73,0 / 73,0 | 0,79 / 0,63 / 0,59 | nenhuma válida (todas com churn) |
+| Agrawal | 73,0 / 73,0 / 73,0 / 73,0 | 0,79 / 0,63 / 0,59 | nenhuma válida (todas com churn)¹ |
+
+¹ Verificação depois dos resultados: no Agrawal o B0 não usa x (a mesma accuracy que prever a classe mais frequente nas últimas 100 labels), por isso esta comparação de accuracy não distingue métodos. O Agrawal foi excluído da comparação no artigo; a linha fica aqui por transparência. Ver secção 6.
 
 ![Accuracy em janela nos três streams](results/figures/fig1_curves.png)
 
 - No A–B–A e no `slide`, S1 e S2 reduzem o rule base para cerca de metade e **aumentam** a accuracy em 5,5–7,4 p.p. face ao B0 (Wilcoxon com Holm, p ≤ 0,012); entre si não se distinguem (Nemenyi).
 - O S3 é não-inferior no `slide`, mas não no A–B–A (LI = −1,14 p.p.).
-- No Agrawal a accuracy é igual à do B0 e 90–96 % das regras removidas voltam a ser criadas: o pruning não traz compacidade real.
+- No Agrawal 90–96 % das regras removidas voltam a ser criadas: o pruning não traz compacidade real. A accuracy é igual à do B0, mas isso não é evidência sobre o pruning: nenhum modelo usa x neste stream (secção 6).
 - A melhor variante não muda com margem de 0,5 ou 2 p.p., com warm-up de 100 ou 400, nem deixando uma seed de fora. **Muda com N = 15 000 no A–B–A** (passa a ser o S3).
 
 Configurações escolhidas no tuning: [`results/chosen.json`](results/chosen.json). Notebooks: [`results.ipynb`](notebooks/results.ipynb) (tabelas), [`robustness.ipynb`](notebooks/robustness.ipynb) (verificações), [`figures.ipynb`](notebooks/figures.ipynb) (figuras em `results/figures/`).
@@ -95,10 +97,11 @@ Configurações escolhidas no tuning: [`results/chosen.json`](results/chosen.jso
 
 **O S3 é o sinal mais frágil.** No UnimNeuron, uma regra abandonada continua a ter ≈ 0,6 × o uso médio, por isso a separação entre regras vivas e abandonadas é estreita. No tuning do A–B–A, todas as configurações do S3 ficam abaixo das do S1/S2 em qualquer nível de compressão.
 
-**Quando só P(y|x) muda, o pruning não ajuda** (Agrawal): remove regras que o modelo volta logo a criar.
+**O Agrawal não funciona como controlo negativo** (verificação feita depois dos resultados, 03/12). O B0 tem 73,0 % de accuracy, a mesma de um classificador que ignora x e prevê a classe mais frequente nas últimas 100 labels (diferença +0,01 ± 0,03 p.p.); no A–B–A e no `slide` o B0 fica ≈ 20 p.p. acima dessa referência. A classe maioritária troca no drift (≈ 65 % de classe 0 antes, ≈ 80 % de classe 1 depois), e o B0 passou a regra de elegibilidade (+16 p.p. sobre a classe maioritária do stream inteiro) por acompanhar essa troca, não por aprender com as features. As variantes dão as mesmas previsões que o B0 em 99,9 % das observações. Por isso a igualdade de accuracy não mostra que o pruning é inofensivo quando só P(y|x) muda; esse caso fica por testar. O que o Agrawal mostra é estrutural: com P(x) estável, o pruning remove regras que o modelo volta logo a criar. Por isso o grupo excluiu o Agrawal da comparação no artigo (decisão de 03/12, depois dos resultados, declarada como tal); os resultados ficam no repositório por transparência (DECISIONS_LOG.md, 03/12).
 
 **Limitações** (lista completa no PROTOCOL.md, secção 12):
 - sem dados reais: o Elec2 e o RBF foram excluídos porque o B0 não aprende neles;
+- a regra de elegibilidade compara o B0 com a classe maioritária do stream inteiro, uma referência fraca quando a proporção das classes muda com o drift: no Agrawal o B0 também não aprende com x, e o caso "só P(y|x) muda" ficou sem um controlo negativo válido;
 - o `slide` foi construído pelo grupo e tem 2 features;
 - com 10 seeds, a decisão de não-inferioridade a 1 p.p. tem pouca potência;
 - a métrica de recuperação após drift (voltar a 95 % da accuracy anterior) revelou-se pouco informativa; a reação ao drift é descrita pelas curvas;

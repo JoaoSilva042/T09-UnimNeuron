@@ -339,6 +339,34 @@
     "best": {
       "variant": "S2",
       "reason": "non-inferior"
+    },
+    "without_x": {
+      "B0_acc": 69.125,
+      "references": {
+        "global": {
+          "acc": 50.56875,
+          "B0_gain_mean": 18.55625,
+          "B0_gain_sd": 2.33699,
+          "B0_gain_min": 15.375
+        },
+        "recent_100": {
+          "acc": 49.675,
+          "B0_gain_mean": 19.45,
+          "B0_gain_sd": 2.318762,
+          "B0_gain_min": 16.375
+        },
+        "recent_500": {
+          "acc": 49.995833,
+          "B0_gain_mean": 19.129167,
+          "B0_gain_sd": 2.554721,
+          "B0_gain_min": 15.854167
+        }
+      },
+      "agreement_with_B0": {
+        "S1": 74.495833,
+        "S2": 75.825,
+        "S3": 76.589583
+      }
     }
   },
   "slide": {
@@ -657,6 +685,34 @@
     "best": {
       "variant": "S1",
       "reason": "non-inferior"
+    },
+    "without_x": {
+      "B0_acc": 75.093434,
+      "references": {
+        "global": {
+          "acc": 50.187879,
+          "B0_gain_mean": 24.905556,
+          "B0_gain_sd": 3.054871,
+          "B0_gain_min": 19.777778
+        },
+        "recent_100": {
+          "acc": 49.672222,
+          "B0_gain_mean": 25.421212,
+          "B0_gain_sd": 3.006083,
+          "B0_gain_min": 20.242424
+        },
+        "recent_500": {
+          "acc": 49.767172,
+          "B0_gain_mean": 25.326263,
+          "B0_gain_sd": 3.114506,
+          "B0_gain_min": 20.510101
+        }
+      },
+      "agreement_with_B0": {
+        "S1": 74.716667,
+        "S2": 74.960606,
+        "S3": 79.463636
+      }
     }
   },
   "agrawal": {
@@ -975,6 +1031,34 @@
     "best": {
       "variant": "S3",
       "reason": "non-inferior (only churn variants)"
+    },
+    "without_x": {
+      "B0_acc": 72.990909,
+      "references": {
+        "global": {
+          "acc": 56.649495,
+          "B0_gain_mean": 16.341414,
+          "B0_gain_sd": 0.519988,
+          "B0_gain_min": 15.393939
+        },
+        "recent_100": {
+          "acc": 72.985354,
+          "B0_gain_mean": 0.005556,
+          "B0_gain_sd": 0.031804,
+          "B0_gain_min": -0.035354
+        },
+        "recent_500": {
+          "acc": 72.876263,
+          "B0_gain_mean": 0.114646,
+          "B0_gain_sd": 0.042057,
+          "B0_gain_min": 0.040404
+        }
+      },
+      "agreement_with_B0": {
+        "S1": 99.956061,
+        "S2": 99.94596,
+        "S3": 99.924747
+      }
     }
   }
 }
